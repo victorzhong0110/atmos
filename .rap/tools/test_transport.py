@@ -18,7 +18,8 @@ class Transport(unittest.TestCase):
             run('a','git','commit','--allow-empty','-m','start')
             run('a','git','push','origin','rap/ledger')
             run('a','git','switch','-c','main')
-            cli=[sys.executable,str(ROOT/'.rap/tools/rap.py')]
+            start=run('a','git','rev-parse','HEAD').strip()
+            cli=[sys.executable,'-c',"import sys;sys.path.insert(0,sys.argv.pop(1));import rap;rap.RULES['ledger_start']=sys.argv.pop(1);rap.main()",str(ROOT/'.rap/tools'),start]
             def send(w,e,fail=False):
                 return run(w,*cli,'send',data=json.dumps(e),fail=fail)
             e=event('ASSIGN',contract=dict(requirements=['x'],pr=0))
@@ -32,4 +33,9 @@ class Transport(unittest.TestCase):
             self.assertEqual(json.loads(run('b',*cli,'status'))['t']['last'],'e3')
             self.assertEqual(run('a','git','status','--porcelain'),'')
             self.assertEqual(run('a','git','branch','--show-current').strip(),'main')
+            run('a','git','switch','--detach','origin/rap/ledger')
+            (base/'a/tasks/t/000001-e1.json').write_text('{}')
+            run('a','git','commit','-am','edit old event')
+            run('a','git','push','origin','HEAD:refs/heads/rap/ledger')
+            run('b',*cli,'status',fail=True)
 if __name__=='__main__': unittest.main()

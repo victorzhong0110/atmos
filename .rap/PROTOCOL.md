@@ -34,3 +34,7 @@ Python 3.10+ 标准库。用 `python3 .rap/tools/rap.py send < event.json` 提�
 - MiniMax Code 在本机运行 `mcode plugin marketplace list` 找到 local 目录。确认该位置符合所有者存储限制后，执行 `python3 .rap/adapters/minimax-code/install.py "<local目录>"`，再执行 `mcode plugin enable rap-advisor@local`。安装器不会覆盖已有包。先用测试会话检查启动上下文、合并阻止和 Stop 提醒。插件不读取或上传 transcript，不执行仓库里的代码。可用 `mcode plugin disable rap-advisor@local` 停用。Hook 是辅助措施，不能覆盖所有命令变体、取消或异常退出。
 - 管理员先用 `python3 .rap/tools/activate.py` 预览策略。确认工作流可用且有审查者，再加 `--apply` 创建缺失的规则。保护 ledger 不被删除或强推，main 要求 PR、讨论解决、分支同步及 RAP / acceptance 状态。已有同名规则只报告，不自动覆盖。管理员可在 Settings → Rules 中撤销新增规则。未启用时只能依靠协作流程。共用账号的审核不能提供独立身份保证。
 - 移植时复制 .rap、工作流和入口，修改 policy.json、agents.json 和项目约束，另建只含规范事件的通信分支。不要复制其他项目的任务、授权或身份。无须驻留服务。
+
+## 历史校验与故障处理
+
+在线同步从 policy.json 的 ledger_start 开始验证祖先关系，拒绝合并、删除、替换旧事件。离线模式不刷新也不替代历史验证。新仓库初始化通信分支后必须换成自己的起点。若发现非法历史，停止写入并由维护者检查最后一个可信版本。不要自动强推恢复。此检查不能识别一次全新克隆前已被回退至合法前缀的历史，需要远端保护补强。

@@ -52,7 +52,7 @@ def replay(events):
         require(a in RULES['agents'] and b in RULES['agents'] and a!=b,'identity')
         require(nonempty(e['body']) and len(e['body'])<=4000 and len(json.dumps(e).encode())<=32768,'body/size')
         require(not re.search(r'(?i)(gh[pousr]_[a-z0-9]{20,}|github_pat_|sk-[a-z0-9_-]{18,}|-----BEGIN .*PRIVATE KEY|authorization: *bearer )',json.dumps(e)),'possible credential')
-        require(phase!='CLOSED' and (k=='ASSIGN')==(last is None),'invalid lifecycle')
+        require((phase!='CLOSED' or k=='ACK') and (k=='ASSIGN')==(last is None),'invalid lifecycle')
         require(type(e.get('blocking',False)) is bool and ('blocking' not in e or k in REQUESTS),'blocking flag')
         require(('contract' in e)==(k=='ASSIGN') and ('review' in e)==(k=='REVIEW_RESULT'),'unexpected metadata')
         r=e.get('reply')
@@ -73,6 +73,7 @@ def replay(events):
         elif k in ('ACK','ADVICE','REVIEW_RESULT','CHALLENGE','JOIN'):
             require(q and q['to']==a and q['sender']==b,'wrong or settled reply')
             if k=='ACK':
+                require(e['task']!='onboarding' or q['kind']!='ASSIGN','use JOIN for onboarding')
                 require(r not in ack,'already acknowledged')
                 ack.add(r)
                 if q['kind'] in ('ASSIGN','HANDOFF'):
@@ -121,7 +122,7 @@ def replay(events):
             if k=='REVIEW_REQUEST':
                 require(a==owner and not pending,'pending requests or wrong owner')
             if k=='CHECKPOINT':
-                require(a==owner and not any(x.get('blocking') or x['kind']=='REVIEW_REQUEST' for x in pending.values()),'waiting')
+                require(a==owner and not any(x.get('blocking') or x['kind'] in ('ASSIGN','HANDOFF','REVIEW_REQUEST') for x in pending.values()),'waiting')
                 phase='EXECUTING'
             if k=='HANDOFF':
                 require(a==owner and not pending,'handoff')
@@ -173,9 +174,18 @@ def gate(states,pr,head,base,paths,merged):
     require(set(RULES.get('dependencies',{}).get(str(pr),[]))<=set(s['dependencies']),'missing declared dependency')
     require(all(merged.get(k)==val for k,val in s['dependencies'].items()),'dependency not merged at reviewed revision')
 
+def audit(start,tip):
+    """Allow only linear commits which add files to the known ledger."""
+    git('merge-base','--is-ancestor',start,tip)
+    span=start+'..'+tip
+    require(not git('rev-list','--merges',span),'ledger merge')
+    require(not git('log','--format=','--name-only','--no-renames','--diff-filter=MDT',span),'ledger history changed')
+
 def sync():
     git('fetch','--no-tags','origin','refs/heads/'+BRANCH+':'+REF)
-    return git('rev-parse',REF)
+    tip=git('rev-parse',REF)
+    audit(RULES['ledger_start'],tip)
+    return tip
 
 def publish(event):
     base=sync()
