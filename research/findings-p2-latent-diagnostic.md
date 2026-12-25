@@ -148,10 +148,12 @@ Curves are stored per seed and aggregated in `results/p2_latent_diagnostic.json`
   86.3/137.0/150.0. Train MAE at epoch 150 is `0.0415` (16), `0.0609` (64),
   `0.0670` (256); validation still improves slightly at the end for 256, so
   this run does not establish full convergence.
-- Current-only MLP/GRU: mean val MAE already reaches ~`0.050–0.057` by epoch
-  50 and ~`0.050–0.051` by epoch 150 across sample sizes; both are near the
-  linear baseline (`0.0563–0.0571` test MAE) and clearly below zero
-  (`0.2239`). Sample size affects early speed more than final error here.
+- Current-only MLP/GRU: mean val MAE reaches ~`0.053–0.057` by epoch 50.
+  At epoch 150, MLP is `0.0500–0.0509` across sample sizes, and GRU is
+  `0.0500–0.0509` at 64/256 conversations but remains ~`0.0569` at 16
+  conversations. Both are near the linear baseline (`0.0563–0.0571` test
+  MAE) and clearly below zero (`0.2239`). Sample size affects early speed
+  more than final error here.
 
 ## What this diagnostic separates
 

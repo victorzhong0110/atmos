@@ -57,8 +57,9 @@ JSON, sha256 `540cb039811411bc15ae4e8bcf41f91cbe116fb6d5928e81fd8681223d021d3b`.
   mean val MAE at 1/50/150 is 0.2514/0.0872/0.0715 (n=256;
   0.2517/0.0946/0.0908 at n=16); selected best epochs 137/150 at n=64/256
   and mean 86.3 at n=16. MLP val MAE plateaus near 0.148-0.150 and selected
-  epochs 146.3/150/150. Current-only MLP/GRU val MAE ~0.050-0.057 by epoch
-  50 and ~0.050 by epoch 150.
+  epochs 146.3/150/150. Current-only MLP/GRU mean val MAE ~0.053-0.057 by
+  epoch 50; at epoch 150 MLP is 0.0500-0.0509 across sizes, GRU is
+  0.0500-0.0509 at 64/256 but 0.0569 at 16.
 - Default suite (files untouched except added opt-in test):
   `python3 -m unittest discover -s tests` -> 45 tests, 37 pass, 8 skipped.
 
