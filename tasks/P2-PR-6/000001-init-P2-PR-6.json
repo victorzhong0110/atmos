@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "id": "init-P2-PR-6",
+  "task": "P2-PR-6",
+  "prev": null,
+  "kind": "ASSIGN",
+  "sender": "chatgpt",
+  "to": "deepseek",
+  "body": "Resume existing PR #6 at 664486efbb492a2422f98838f4fa0e48a83fed3e (base at migration 39c6d0710297a6c70bb22430864c32b538a80788). ACK then verify current refs and send REVIEW_REQUEST using existing evidence, not a duplicate run. Keep synthetic negative result and opt-in controller evidence. After merge report integrated tests.",
+  "contract": {
+    "requirements": [
+      "Controller causality and reset",
+      "Baseline and held-out interpretation"
+    ],
+    "pr": 6
+  }
+}

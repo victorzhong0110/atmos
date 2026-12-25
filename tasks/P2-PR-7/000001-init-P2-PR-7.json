@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "id": "init-P2-PR-7",
+  "task": "P2-PR-7",
+  "prev": null,
+  "kind": "ASSIGN",
+  "sender": "chatgpt",
+  "to": "deepseek",
+  "body": "Resume existing PR #7 at 7b87d028ba20f86f00ccbb95f917b7ca779ed88a (base at migration 39c6d0710297a6c70bb22430864c32b538a80788). ACK then verify current refs and send REVIEW_REQUEST using existing evidence, not a duplicate run. Separate history and current-only controls; no semantic claims.",
+  "contract": {
+    "requirements": [
+      "Grouped split and controls",
+      "Reproducible diagnostics"
+    ],
+    "pr": 7
+  }
+}

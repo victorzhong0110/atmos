@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "id": "init-P2-PR-8",
+  "task": "P2-PR-8",
+  "prev": null,
+  "kind": "ASSIGN",
+  "sender": "chatgpt",
+  "to": "deepseek",
+  "body": "Resume existing PR #8 at 7b1b47d6d280aa23bb517b46a421c52f18fa1888 (base at migration 664486efbb492a2422f98838f4fa0e48a83fed3e). ACK then verify current refs and send REVIEW_REQUEST using existing evidence, not a duplicate run. Depends on #6. Wait for #6 integration before final review against main. Carry dependency 6 and its reviewed head.",
+  "contract": {
+    "requirements": [
+      "Trace regeneration and recurrence",
+      "No visual acceptance claim"
+    ],
+    "pr": 8
+  }
+}
