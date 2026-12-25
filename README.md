@@ -5,8 +5,12 @@ Open index.html locally. No network, dependencies or model downloads. Type or re
 
 ## Status (2026-12-26)
 
-P0 prototype is committed and its control encoder (signed feature hashing) has
-a bit-exact Python port verified against Node-generated golden vectors. P1 has
+P0 prototype is committed; its control encoder (signed feature hashing) has a
+bit-exact Python port verified against Node-generated golden vectors, and an
+opt-in headless-Chrome interaction test now exercises loading, typing, reset,
+incremental replay, canvas animation, DPR-aware resize, absence of external
+requests, and live `encode()` parity (see `research/findings-browser.md`).
+P1 has
 a deterministic causal evaluation harness over 13 hand-authored synthetic
 streams (55 raw events, 54 text events, including 2 timestamped streams and a
 long-prefix stream), 13 semantic probe pairs, and 2 long-prefix probes. It
@@ -38,6 +42,12 @@ python3 benchmarks/p1_eval.py --encoders hash,constant --out results/p1_eval.jso
 HF_HUB_OFFLINE=1 python3 benchmarks/p1_eval.py --out results/p1_eval.json
 ATMOS_TEST_EMBEDDING=1 HF_HUB_OFFLINE=1 python3 -m unittest discover -s tests
 
+# Optional browser DOM/canvas interaction test (Node 22+ and Chrome/Chromium;
+# zero npm dependencies; skipped by default to keep the suite stdlib-only):
+ATMOS_TEST_BROWSER=1 python3 -m unittest tests.test_dom_interaction -v
+# or directly:
+node tests/dom_canvas_interaction.mjs
+
 # If a machine lacks the model cache, mark embedding optional explicitly:
 python3 benchmarks/p1_eval.py --optional-encoders embedding --out results/p1_eval.json
 ```
@@ -50,9 +60,9 @@ python3 benchmarks/p1_eval.py --optional-encoders embedding --out results/p1_eva
 - `benchmarks/replay.py` — deterministic causal replay on a 50 ms frame grid and control metrics.
 - `benchmarks/p1_eval.py` — P1 harness (checks, metrics, latency, context accounting, probes, seed sweep).
 - `benchmarks/embedding.py` — frozen embedding baseline CLI.
-- `tests/` — unit tests and Node-generated golden vectors.
+- `tests/` — unit tests, Node-generated golden vectors, and the opt-in DOM/canvas interaction test (`dom_canvas_interaction.mjs` + `test_dom_interaction.py`).
 - `results/p1_eval.json` — recorded P1 evaluation output.
-- `research/` — protocol and findings.
+- `research/` — protocol, P1 findings, and P0 browser interaction findings.
 - `collaboration/` — append-only agent coordination notes.
 
 Next experiments: compare stateless MLP and recurrent GRU against the deterministic baselines; test activation probes on open-weight models; collect consented timestamped agent events and human-rated control trajectories. Keep progress summaries and input prediction separate until shared representations demonstrate value. Measure latency, CPU/GPU usage, temporal continuity, semantic alignment, and preference after a short tutorial. Never infer hidden emotions as fact. No license selected yet.
