@@ -193,6 +193,17 @@ def check_stream(stream, encoder, token_count=None, context_limit=None):
     stream_metrics["degenerate"] = is_degenerate(stream_metrics)
     stream_metrics["event_count"] = len(detailed["events"])
 
+    frames_per_event = [
+        (
+            (detailed["starts"][i + 1] if i + 1 < len(detailed["starts"]) else len(history))
+            - start
+        )
+        for i, start in enumerate(detailed["starts"])
+    ]
+    stream_metrics["zero_frame_events"] = sum(
+        1 for count in frames_per_event if count == 0
+    )
+
     if detailed["idle_states"]:
         idle_states = detailed["idle_states"]
         stream_metrics["idle_frames"] = len(idle_states)

@@ -83,14 +83,26 @@ def replay_detailed(
     frame_ms: float = FRAME_MS,
     tail_ms: float = TAIL_MS,
 ):
-    """Replay one stream causally on a timestamped frame grid.
+    """Replay one stream causally on an absolute timestamped frame grid.
+
+    Frames occur at ``n * frame_ms`` for n = 1..floor((last_event_t +
+    tail_ms) / frame_ms). An event is applied before the first frame strictly
+    later than its timestamp. Therefore:
+
+    * an event exactly on a frame boundary takes effect at the next frame
+      (which preserves the legacy 1000 ms-event / 20-frame behavior);
+    * multiple events inside one frame interval are all encoded causally and
+      recorded, but only the newest one is rendered in the next frame; earlier
+      targets in that interval receive zero frames and their settle lag is 0
+      (meaning superseded before any frame, not instantaneous convergence);
+    * frame counts follow absolute timestamps, so per-interval rounding cannot
+      accumulate drift.
 
     The encoder is called once per text-bearing event with exactly the prefix
     seen so far; the caller-controlled prefix is the only channel through which
-    future events could leak. Between events (and after the last event for
-    ``tail_ms``) the renderer advances at ``frame_ms`` resolution while the
-    target is held. Returns per-frame history, per-encoded-event targets and
-    starts, latencies, normalized events, and post-stream idle frames.
+    future events could leak. Returns per-frame history, per-encoded-event
+    targets and starts, latencies, normalized events, and post-stream idle
+    frames.
     """
     if frame_ms <= 0:
         raise ValueError("frame_ms must be positive")
@@ -103,34 +115,47 @@ def replay_detailed(
     parts: list[str] = []
     current_target = [0.0] * DIM
 
-    for i, event in enumerate(normalized):
-        t_ms = event["t_ms"]
+    def encode_event(event) -> None:
+        nonlocal current_target
         text = event["text"]
-        if text is not None and text != "":
-            parts.append(text)
-            prefix = " ".join(parts)
-            start = time.perf_counter_ns()
-            target = list(encoder(prefix))
-            latency_ms.append((time.perf_counter_ns() - start) / 1e6)
-            if len(target) != DIM or not all(
-                math.isfinite(x) and abs(x) <= 1.0 for x in target
-            ):
-                raise ValueError(f"encoder returned invalid target: {target!r}")
-            starts.append(len(history))
-            targets.append(target)
-            current_target = target
+        if text is None or text == "":
+            return
+        parts.append(text)
+        prefix = " ".join(parts)
+        start = time.perf_counter_ns()
+        target = list(encoder(prefix))
+        latency_ms.append((time.perf_counter_ns() - start) / 1e6)
+        if len(target) != DIM or not all(
+            math.isfinite(x) and abs(x) <= 1.0 for x in target
+        ):
+            raise ValueError(f"encoder returned invalid target: {target!r}")
+        starts.append(len(history))
+        targets.append(target)
+        current_target = target
 
-        next_t_ms = (
-            normalized[i + 1]["t_ms"]
-            if i + 1 < len(normalized)
-            else t_ms + tail_ms
-        )
-        frames = frame_count(next_t_ms - t_ms, frame_ms)
-        for _ in range(frames):
-            state = [
-                x + alpha * (y - x) for x, y in zip(state, current_target)
-            ]
-            history.append(list(state))
+    if normalized:
+        end_time = normalized[-1]["t_ms"] + tail_ms
+        total_frames = max(0, int(end_time // frame_ms))
+    else:
+        total_frames = 0
+
+    event_index = 0
+    for frame_number in range(1, total_frames + 1):
+        frame_time = frame_number * frame_ms
+        while (
+            event_index < len(normalized)
+            and normalized[event_index]["t_ms"] < frame_time
+        ):
+            encode_event(normalized[event_index])
+            event_index += 1
+        state = [x + alpha * (y - x) for x, y in zip(state, current_target)]
+        history.append(list(state))
+
+    # Events at or after the last frame time (for example tail_ms = 0) still
+    # receive their causal encoder call and target record.
+    while event_index < len(normalized):
+        encode_event(normalized[event_index])
+        event_index += 1
 
     idle_states: list[list[float]] = []
     if idle_frames_after:
@@ -149,6 +174,7 @@ def replay_detailed(
         "events": normalized,
         "frame_ms": frame_ms,
         "tail_ms": tail_ms,
+        "total_frames": total_frames,
         "idle_states": idle_states,
     }
 

@@ -36,9 +36,16 @@ P1: deterministic causal harness implemented. Covered so far:
   semantic probe pairs; 2 long-prefix probes.
 - Timestamped replay: events may be strings (1000 ms apart) or
   `{"t_ms": int, "text": str | None}`. ``text: None`` is an idle/missing-event
-  marker that holds the target without an encoder call. Frames render on a
-  50 ms grid with a 1000 ms tail after the last event; intervals round to the
-  nearest frame. Existing legacy streams preserve their frame counts.
+  marker that holds the target without an encoder call. Frames render on an
+  absolute 50 ms grid at `n * frame_ms` up to
+  `floor((last_event_t + tail_ms) / frame_ms)` with a 1000 ms default tail. An
+  event applies before the first frame strictly later than its timestamp:
+  an event on a frame boundary takes effect at the next frame; multiple text
+  events inside one frame interval are all encoded causally and keep distinct
+  targets/latencies, but only the newest target is rendered in the next frame
+  (earlier targets there receive zero frames; `zero_frame_events` counts them,
+  and their settle lag 0 means "superseded before any frame"). Legacy streams
+  preserve their exact frame counts and metrics.
 - Strict encoders: all requested encoders are required by default; a load or
   evaluation failure is recorded in `encoders_unavailable` and `failed_checks`
   and exits non-zero. `--optional-encoders` explicitly permits skipping.
@@ -72,4 +79,7 @@ is a fixed smoke-test fixture, not a replacement for consented data.
 - Single-seed projected probe numbers are unstable across random projections;
   report the seed sweep alongside the raw embedding scores.
 - A burst interval shorter than the 11–15 frame settle time censors the settle
-  lag (the metric reports available frames, not convergence).
+  lag (the metric reports available frames, not convergence). Events inside
+  one 50 ms frame are coalesced for rendering only: the controller still sees
+  every causal prefix and target, and `zero_frame_events` reports how many
+  targets were superseded before their first rendered frame.

@@ -32,6 +32,7 @@ from replay import (  # noqa: E402
     normalize_events,
     replay,
     replay_detailed,
+    settle_lag_frames,
 )
 from traces import (  # noqa: E402
     LONG_PREFIX_FILLER,
@@ -209,6 +210,41 @@ class ReplayCausalityTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             replay_detailed(events, hash_encode, frame_ms=0)
 
+    def test_same_frame_events_and_absolute_grid(self):
+        events = [
+            {"t_ms": 0, "text": "A"},
+            {"t_ms": 10, "text": "B"},
+            {"t_ms": 100, "text": "C"},
+        ]
+        detailed = replay_detailed(events, hash_encode)
+        # Every event is encoded causally with its own target.
+        self.assertEqual(
+            event_prefixes(events), ["A", "A B", "A B C"]
+        )
+        self.assertEqual(len(detailed["starts"]), 3)
+        # Absolute grid: end = 100 + 1000 = 1100 ms -> 22 frames at 50 ms.
+        self.assertEqual(len(detailed["history"]), 22)
+        # A and B arrive before frame 1 (t=50); C sits on the t=100 boundary
+        # and applies starting at frame 3 (t=150).
+        self.assertEqual(detailed["starts"], [0, 0, 2])
+        lags = settle_lag_frames(
+            detailed["history"], detailed["starts"], detailed["targets"]
+        )
+        self.assertEqual(lags[0], 0)  # A superseded before any frame
+        target_b = detailed["targets"][1]
+        self.assertAlmostEqual(
+            detailed["history"][0][0], 0.18 * target_b[0]
+        )
+
+    def test_short_intervals_follow_absolute_clock(self):
+        events = [
+            {"t_ms": t, "text": f"e{t}"} for t in (0, 30, 60, 90)
+        ]
+        detailed = replay_detailed(events, lambda prefix: [0.0] * DIM)
+        # floor((90 + 1000) / 50) = 21 frames; no per-interval rounding drift.
+        self.assertEqual(len(detailed["history"]), 21)
+        self.assertEqual(detailed["starts"], [0, 0, 1, 1])
+
     def test_timestamped_truncation_invariance(self):
         stream = next(
             s for s in STREAMS if s["id"] == "en_timestamped_idle_gap"
@@ -371,6 +407,24 @@ class EvalHarnessTest(unittest.TestCase):
             self.assertEqual(idle_gap["frames"], 200)
             self.assertEqual(idle_gap["samples"], 4)
             self.assertEqual(idle_gap["event_count"], 5)
+
+    def test_same_frame_stream_reports_zero_frame_events(self):
+        stream = {
+            "id": "same_frame_probe",
+            "conversation_id": "same-frame-probe",
+            "lang": "en",
+            "split": "test",
+            "tags": ["timestamped"],
+            "events": [
+                {"t_ms": 0, "text": "First event."},
+                {"t_ms": 10, "text": "Second event."},
+                {"t_ms": 100, "text": "Third event."},
+            ],
+        }
+        result = p1_eval.check_stream(stream, hash_encode)
+        self.assertEqual(result["zero_frame_events"], 1)
+        self.assertEqual(result["frames"], 22)
+        self.assertTrue(all(result["checks"].values()))
 
     def test_required_encoder_failure_is_strict(self):
         def broken(options):

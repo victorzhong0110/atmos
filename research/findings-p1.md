@@ -78,21 +78,41 @@ and verify both required (exit non-zero, `failed_checks` populated, other
 encoders still run) and optional (exit zero, skip recorded).
 An unknown requested encoder is also a required failure.
 
-### 1.4 Timestamped event replay
+### 1.4 Timestamped event replay and same-frame quantization
 
-Events now accept legacy strings (uniform 1000 ms spacing) and timestamped
-dicts `{"t_ms": int, "text": str | None}`. `replay_detailed` renders on a 50 ms
-frame grid: intervals between events (and a 1000 ms tail after the last event)
-advance the renderer while holding the current target. `text: None` (or empty)
-is an idle/missing-event marker: it produces no encoder call and no new target.
-Intervals round half up to the nearest frame. Non-decreasing timestamps are
-validated.
+Events accept legacy strings (uniform 1000 ms spacing) and timestamped dicts
+`{"t_ms": int, "text": str | None}`. `replay_detailed` renders on an absolute
+frame grid at `n * frame_ms` for `n = 1..floor((last_event_t + tail_ms) /
+frame_ms)` (default 50 ms frames, 1000 ms tail). An event applies before the
+first frame strictly later than its timestamp. Consequently:
 
-Two timestamped streams added: `en_timestamped_idle_gap` (200 frames, 4
-encoder calls, one `None` idle marker between t=1500 ms and t=7500 ms) and
+- an event exactly on a frame boundary (e.g. t=1000 ms) takes effect at the
+  next frame, preserving legacy 20-frame/event counts;
+- events arriving within the same frame interval are all encoded causally and
+  keep distinct targets, latencies, and prefix records, but only the newest
+  target is rendered in the next frame. Earlier targets receive zero frames;
+  `zero_frame_events` counts them per stream and their settle lag is 0
+  ("superseded before any frame", not "converged instantly");
+- frame counts follow absolute timestamps, so short intervals cannot
+  accumulate per-interval rounding drift.
+
+Audit finding: the earlier implementation rounded each inter-event interval
+independently. With events at t = 0, 30, 60, 90 ms it produced 23 frames and
+starts `[0, 1, 2, 3]`, whereas the absolute grid gives 21 frames and starts
+`[0, 0, 1, 1]`. For t = 0, 10, 100 ms it gives 22 frames and starts
+`[0, 0, 2]`; the t=0 target is never rendered and its settle lag is 0. All 13
+fixture streams have timestamps on 50 ms multiples, so the switch to the
+absolute grid changed zero non-latency metrics in the recorded evaluation
+(verified by diffing the recorded results JSON; only latency and the new
+`zero_frame_events` field differ). `text: None` (or empty) remains an
+idle/missing-event marker: no encoder call and no new target. Non-decreasing
+timestamps are validated.
+
+Two timestamped streams: `en_timestamped_idle_gap` (200 frames, 4 encoder
+calls, one `None` idle marker between t=1500 ms and t=7500 ms) and
 `en_timestamped_burst` (140 frames, 5 calls, 100 ms / 150 ms early bursts then
-a long gap). Legacy streams keep their earlier frame counts; all causal,
-determinism, truncation-invariance, and bounds checks pass.
+a long gap). Both have `zero_frame_events = 0`; all causal, determinism,
+truncation-invariance, and bounds checks pass.
 
 ## 2. Raw embedding vs projected metrics across seeds
 
@@ -135,9 +155,9 @@ quoted-error pairs.
 
 | encoder | mean variation/frame | mean acceleration/frame | mean range | median settle lag (frames) | p50 encode (ms) | p95 encode (ms) |
 |---|---:|---:|---:|---:|---:|---:|
-| hash | 0.0753 | 0.0221 | 0.6083 | 11.5 | 0.027145 | 0.176295 |
-| constant-zero | 0.0000 | 0.0000 | 0.0000 | 1.0* | 0.000166 | 0.000208 |
-| embedding | 0.1033 | 0.0287 | 0.7373 | 13.5 | 10.952209 | 16.660736 |
+| hash | 0.0753 | 0.0221 | 0.6083 | 11.5 | 0.026187 | 0.168930 |
+| constant-zero | 0.0000 | 0.0000 | 0.0000 | 1.0* | 0.000167 | 0.000209 |
+| embedding | 0.1033 | 0.0287 | 0.7373 | 13.5 | 10.892646 | 16.765091 |
 
 Latency n = 54 text events per encoder; p95 is sample-limited and varies
 between runs. `*` Constant-zero starts at its target, so its 1-frame settle
@@ -161,8 +181,8 @@ Established:
   replay deterministically; required encoder failures are loud.
 - Across 10 projection seeds, projected probe numbers vary substantially, so
   seed spread is reported next to raw embedding scores and single-seed values.
-- On this fixture, hash p50 is ~400× faster than embedding p50 (0.027145 ms vs
-  10.952209 ms); both are bounded and non-constant.
+- On this fixture, hash p50 is ~416× faster than embedding p50 (0.026187 ms vs
+  10.892646 ms); both are bounded and non-constant.
 
 Explicitly NOT claimed (未宣称清单):
 
@@ -195,7 +215,9 @@ Explicitly NOT claimed (未宣称清单):
    trained controllers; decide whether a shared token budget is needed for a
    specific comparison.
 4. Add a browser DOM/canvas interaction test for `index.html` and keep its
-   encoder in parity with `hash_encode`.
+   encoder in parity with `hash_encode`. (The P2 synthetic teacher fixture
+   lives on separate branch `research/p2-teacher-fixture` to keep PR #1
+   independent.)
 5. Evaluate whether CJK word segmentation should replace the contiguous-Han
    token rule; that changes the hashing baseline and needs new golden vectors.
 6. Test activation probes on open-weight models only after the shared
@@ -207,9 +229,13 @@ Explicitly NOT claimed (未宣称清单):
   `target_variation` test expectation (2.0, not 4.0); replaced hardcoded
   `valid_bounds: true` with computed stream/probe/long-prefix bounds checks and
   invalid-target rejection tests.
-- This round: `frame_count` switched from Python banker's rounding to explicit
-  round-half-up; timestamped test expectation corrected (second target starts
-  at frame 60, not 30, because the idle interval renders frames before it).
+- This round: checking same-frame events exposed per-interval rounding drift
+  (three 30 ms intervals produced 23 frames instead of 21); replaced with an
+  absolute timestamp grid, verified zero non-latency metric changes on the
+  existing fixture, and added same-frame/short-interval/zero-frame tests.
+  `frame_count` helper uses explicit round-half-up; timestamped test
+  expectation corrected (second target starts at frame 60, not 30, because
+  the idle interval renders frames before it).
 - Pre-fix embedding truncation was reproduced before changing code (cosine 1.0
   for differing tails on a 206-token prefix); post-fix probes and context
   counts are from the recorded run in `results/p1_eval.json`.
