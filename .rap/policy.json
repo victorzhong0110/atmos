@@ -1,0 +1,42 @@
+{
+  "repository": "victorzhong0110/atmos",
+  "agents": [
+    "chatgpt",
+    "deepseek"
+  ],
+  "risk": {
+    "governance": [
+      ".rap/*",
+      ".github/*",
+      "AGENTS.md",
+      "collaboration/*"
+    ],
+    "controller": [
+      "controllers/*",
+      "fixtures/*",
+      "diagnostics/*"
+    ],
+    "evaluation": [
+      "benchmarks/*",
+      "results/*",
+      "research/protocol.md"
+    ],
+    "visual": [
+      "index.html",
+      "tests/*canvas*"
+    ],
+    "privacy": [
+      "*capture*"
+    ]
+  },
+  "checks": [
+    "tests",
+    "scope"
+  ],
+  "failure_threshold": 3,
+  "dependencies": {
+    "8": [
+      "6"
+    ]
+  }
+}
