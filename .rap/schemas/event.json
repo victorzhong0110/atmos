@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "v",
+    "id",
+    "task",
+    "prev",
+    "kind",
+    "sender",
+    "to",
+    "body"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "kind": {
+      "enum": [
+        "ASSIGN",
+        "ACK",
+        "CONSULT_REQUEST",
+        "ADVICE",
+        "CHALLENGE",
+        "REVIEW_REQUEST",
+        "REVIEW_RESULT",
+        "CHECKPOINT",
+        "BLOCKED",
+        "HANDOFF",
+        "CLOSE",
+        "NOTE",
+        "JOIN"
+      ]
+    },
+    "body": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "prev": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "blocking": {
+      "type": "boolean"
+    },
+    "task": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,80}$"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,80}$"
+    },
+    "sender": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,80}$"
+    },
+    "to": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,80}$"
+    },
+    "reply": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,80}$"
+    },
+    "contract": {
+      "type": "object"
+    },
+    "snapshot": {
+      "type": "object"
+    },
+    "review": {
+      "type": "object"
+    }
+  }
+}
