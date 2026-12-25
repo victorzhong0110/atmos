@@ -1,166 +1,223 @@
-# P1 findings — causal control baselines (2026-12-25)
+# P1 findings — causal control baselines (updated 2026-12-26)
 
-Scope: first measurable P1 baseline on hand-authored synthetic material.
+Scope: second P1 baseline pass on hand-authored synthetic material, extending
+the 2026-12-25 harness with long-prefix truncation handling, raw vs projected
+embedding metrics across projection seeds, strict required-encoder failures,
+and timestamped event replay.
 Machine-readable output: `results/p1_eval.json`. Protocol: `research/protocol.md`.
 
-## 1. Defects found in the initial scaffold (fixed in this branch)
+## 1. Defects found and fixed
+
+### 1.1 Initial scaffold (2026-12-25 pass)
 
 1. **Python replay encoder was not the browser encoder.** `benchmarks/replay.py`
    hashed whitespace-split tokens with SHA-256, while `index.html` uses FNV-1a
-   over code points with the regex tokenizer `[\p{L}\p{N}]+|[^\s]`. Chinese
-   token boundaries and all target values differed, so earlier Python replay
-   numbers were for a different encoder and are not comparable. Replaced with
-   a bit-exact port; golden vectors were produced by executing the browser
-   function in Node (7 inputs including CJK, emoji, and a 70-token prefix).
-   Max absolute difference: `1.11e-16` (1 ULP).
-2. **Smoothness alone rewarded the degenerate control.** `metrics()` reported
-   only absolute total variation, second differences, and frames. Added
-   per-frame normalization, `range_mean`, `target_variation`,
+   over code points with the regex tokenizer `[\p{L}\p{N}]+|[^\s]`. Replaced
+   with a bit-exact port; Node-generated golden vectors (7 inputs including
+   CJK, emoji, and a 70-token prefix) match to `1.11e-16` (1 ULP).
+2. **Smoothness alone rewarded the degenerate control.** Added per-frame
+   variation/acceleration, `range_mean`, `target_variation`,
    `final_target_error`, settle lag, idle tail drift, and a constant-zero
    baseline run in the same harness.
-3. **Coverage and status lagged behind the protocol.** The scaffold had 4
-   traces with no negation, repeated-failure, missing-event, idle, or
-   translation probes, and the protocol still said replay/embedding were not
-   run. Added a structured 10-stream / 13-probe fixture with
-   conversation-level splits and updated the status.
+3. **Coverage lagged behind the protocol.** Added structured streams and
+   semantic probes with conversation-level splits; updated protocol status.
 
-## 2. What the harness checks
+### 1.2 Embedding long-prefix truncation (2026-12-26 pass)
 
-For every stream, the encoder is called through a recorder with exactly
-`" ".join(events[:i+1])`. Checks (all `true` for hash, constant, embedding):
+Pre-fix check on the cached model: `max_seq_length = 128`. For a 206-token
+prefix, `model.encode(filler + " The tests failed badly.")` and
+`model.encode(filler + " The tests passed completely.")` returned **cosine
+1.0**: the model right-truncated at 128 tokens and silently dropped the newest
+events at the end of a long prefix. That makes control blind to recent input
+exactly when a conversation is long.
 
-- `prefix_only`: the recorder saw exactly the causal prefixes, never the full
-  stream.
-- `deterministic`: re-encoding the final prefix reproduces the final target
-  (tolerance 1e-9).
-- `truncation_invariant`: replaying `events[:-1]` reproduces all earlier
-  targets of the full replay.
-- Target finiteness and `|x| <= 1` are enforced inside `replay_detailed`.
+Fix in `benchmarks/encoders.py:EmbeddingEncoder`: tokenize without truncation,
+keep the newest `max_seq_length - 2` model tokens (126 by default), decode that
+tail, and verify the decoded tail still fits before calling the model. Window
+policy is now explicit and recorded (`tail_126_model_tokens`,
+`truncation_direction = keep_newest_tail`). Hashing retains its original
+newest-64 regex-token window; the two windows differ in tokenizer and size and
+are reported, not hidden.
 
-Unit tests: 18 total. Default run: 17 passed, 1 skipped (optional embedding
-test). With `ATMOS_TEST_EMBEDDING=1`: 18 passed, 0 failed.
+Post-fix long-prefix probes (same long head, differing newest tails):
 
-## 3. Control dynamics (10 streams, 35 events, CPU)
+| probe | encoder | cosine | L2 | max abs diff |
+|---|---|---:|---:|---:|
+| tail_outcome_visible | hash | 0.999796 | 0.053947 | 0.036971 |
+| tail_outcome_visible | embedding raw (384-d) | 0.994588 | 0.104040 | 0.015688 |
+| tail_outcome_visible | embedding projected seed 42 | 0.997839 | 0.121667 | 0.064572 |
+| tail_action_visible | hash | 0.998155 | 0.152649 | 0.141765 |
+| tail_action_visible | embedding raw (384-d) | 0.992884 | 0.119299 | 0.021218 |
+| tail_action_visible | embedding projected seed 42 | 0.989178 | 0.268736 | 0.167117 |
+
+Cosine alone is diluted by the long shared head (hash ~0.9998 while the tail
+difference is still nonzero); `max_abs_diff` / `l2` are the discriminating
+numbers for these probes.
+
+Context accounting on the 13-stream fixture:
+
+| encoder | window policy | limit | max prefix tokens | streams with truncation | truncated events |
+|---|---|---:|---:|---:|---:|
+| hash | last 64 regex tokens | 64 | 149 | 1/13 | 6/54 |
+| embedding | tail 126 model tokens | 126 | 194 | 1/13 | 4/54 |
+| constant | ignores input | — | 149 (counted) | 0/13 | 0/54 |
+
+The truncation counts are on `en_long_prefix_window` (10 events, 200 frames).
+Max-prefix counts use each encoder's own tokenizer, so 149 regex tokens and
+194 model tokens describe the same stream under different tokenizations.
+
+### 1.3 Strict required-encoder failures
+
+`p1_eval.py` previously treated a missing embedding encoder as an optional
+skip while still returning success. Now all requested encoders are required by
+default: a load/evaluation failure is recorded in
+`meta.encoders_unavailable` (with `required: true`) and in a
+`failed_checks` entry `encoder:<name>`, and the CLI exits non-zero. Only names
+passed to `--optional-encoders` may be skipped. Tests inject a failing factory
+and verify both required (exit non-zero, `failed_checks` populated, other
+encoders still run) and optional (exit zero, skip recorded).
+An unknown requested encoder is also a required failure.
+
+### 1.4 Timestamped event replay
+
+Events now accept legacy strings (uniform 1000 ms spacing) and timestamped
+dicts `{"t_ms": int, "text": str | None}`. `replay_detailed` renders on a 50 ms
+frame grid: intervals between events (and a 1000 ms tail after the last event)
+advance the renderer while holding the current target. `text: None` (or empty)
+is an idle/missing-event marker: it produces no encoder call and no new target.
+Intervals round half up to the nearest frame. Non-decreasing timestamps are
+validated.
+
+Two timestamped streams added: `en_timestamped_idle_gap` (200 frames, 4
+encoder calls, one `None` idle marker between t=1500 ms and t=7500 ms) and
+`en_timestamped_burst` (140 frames, 5 calls, 100 ms / 150 ms early bursts then
+a long gap). Legacy streams keep their earlier frame counts; all causal,
+determinism, truncation-invariance, and bounds checks pass.
+
+## 2. Raw embedding vs projected metrics across seeds
+
+Embedding probes are now reported three ways: raw normalized 384-d cosine,
+projected 8-d cosine for the primary seed (42), and projected 8-d cosine across
+10 random-projection seeds (`42,0,1,2,3,4,5,6,7,8`). The same frozen embedding
+vectors are reused; only the random 384→8 projection changes.
+
+| probe category | raw 384-d | projected seed 42 | projected 10-seed mean ± std (min–max) |
+|---|---:|---:|---|
+| identity | 1.000 | 1.000 | 1.000 ± 0.000 (1.000–1.000) |
+| paraphrase_en | 0.765 | 0.676 | 0.744 ± 0.194 (0.263–0.958) |
+| paraphrase_zh | 0.873 | 0.956 | 0.905 ± 0.060 (0.765–0.961) |
+| crosslingual | 0.780 | 0.620 | 0.713 ± 0.169 (0.285–0.901) |
+| repeated_failure | 0.786 | 0.575 | 0.687 ± 0.219 (0.215–0.922) |
+| negation | 0.688 | 0.783 | 0.713 ± 0.125 (0.469–0.885) |
+| antonym | 0.599 | 0.446 | 0.658 ± 0.137 (0.435–0.904) |
+| quoted_error | 0.814 | 0.833 | 0.740 ± 0.122 (0.485–0.935) |
+
+Expected-similar mean: raw 0.817611, seed-42 projected 0.779049, 10-seed
+projected 0.798746 ± 0.044443 (0.723078–0.865241).
+Expected-different mean: raw 0.706722, seed-42 projected 0.639053, 10-seed
+projected 0.698830 ± 0.100376 (0.538254–0.847116).
+
+Dynamics across seeds: mean variation/frame 0.098663 ± 0.003902 (0.093018–
+0.103534); mean range 0.725292 ± 0.028786 (0.674096–0.776311); long-prefix
+minimum max-abs-difference 0.096205 ± 0.026079 (0.064572–0.151573). Latency is
+reported for the primary seed only; secondary seeds reuse cached raw
+embeddings and their projection cost is not separately timed. Raw embeddings
+are probe-only because the current renderer consumes 8-d controls.
+
+Read: the projection seed materially changes category-level probe cosines
+(e.g. `paraphrase_en` spans 0.263–0.958; `repeated_failure` 0.215–0.922).
+Single-seed projected numbers are not stable enough to rank semantic
+alignment. Raw and projected means also disagree in places (`paraphrase_zh`,
+`negation`, `antonym`), and both still give high similarity to
+quoted-error pairs.
+
+## 3. Control dynamics (13 streams, 54 text events, CPU)
 
 | encoder | mean variation/frame | mean acceleration/frame | mean range | median settle lag (frames) | p50 encode (ms) | p95 encode (ms) |
 |---|---:|---:|---:|---:|---:|---:|
-| hash | 0.0817 | 0.0233 | 0.5710 | 11.75 | 0.0220 | 0.0639 |
-| constant-zero | 0.0000 | 0.0000 | 0.0000 | 1.0* | 0.0002 | 0.0002 |
-| embedding | 0.1142 | 0.0310 | 0.7338 | 13.50 | 12.0090 | 18.0255 |
+| hash | 0.0753 | 0.0221 | 0.6083 | 11.5 | 0.027145 | 0.176295 |
+| constant-zero | 0.0000 | 0.0000 | 0.0000 | 1.0* | 0.000166 | 0.000208 |
+| embedding | 0.1033 | 0.0287 | 0.7373 | 13.5 | 10.952209 | 16.660736 |
 
-Latency n = 35 events per encoder; p95 is coarse at this sample size and
-varies between runs (an earlier run measured embedding p95 at 13.24 ms and
-hash p95 at 0.091 ms).
-`*` The constant baseline starts at its final target, so its settle lag of 1
-frame is an artifact, not a desirable property. It confirms that lag and
-smoothness must be read with `range_mean` and the non-degeneracy count.
+Latency n = 54 text events per encoder; p95 is sample-limited and varies
+between runs. `*` Constant-zero starts at its target, so its 1-frame settle
+lag is trivial, not better. Hash and embedding are non-degenerate on 13/13
+streams; constant-zero on 0/13. Idle stream (`en_idle_hold`, 60 post-stream
+idle frames): hash `target_variation = 0`, `final_target_error = 0`,
+`idle_tail_drift = 0.0` at 6-decimal rounding. Burst stream intervals shorter
+than settle time censor their settle lag (reported as available frames); the
+median is computed over all encoded events.
 
-Non-degeneracy: hash and embedding have `range_mean > 1e-9` on 10/10 streams;
-constant-zero on 0/10 (degenerate on all). Idle stream (`en_idle_hold`, 60
-post-stream idle frames): hash `target_variation = 0`, `final_target_error =
-0`, `idle_tail_drift = 0.0` at 6-decimal rounding, and the state remains within
-0.05 of the target during idle.
-
-Latency ratio in this run: embedding p50 is about 545× hash p50 on CPU.
-Single machine (macOS arm64), no GPU measurement.
-
-## 4. Semantic probes (cosine of raw 8-d control targets)
-
-Probes are hand-authored contrast pairs, not ground-truth semantics and not
-human ratings. Constant-zero has no direction, so its cosines are undefined.
-
-| category | expected | hash | embedding |
-|---|---|---:|---:|
-| identity | similar | 1.000 | 1.000 |
-| paraphrase_en | similar | 0.480 | 0.676 |
-| paraphrase_zh | similar | 0.934* | 0.956 |
-| crosslingual | similar | -0.346 | 0.620 |
-| repeated_failure | similar | 0.142 | 0.575 |
-| negation | similar | 0.571 | 0.783 |
-| antonym | different | 0.534 | 0.446 |
-| quoted_error | different | 0.796 | 0.833 |
-
-Mean over expected-similar probes: hash 0.445, embedding 0.779.
-Mean over expected-different probes: hash 0.665, embedding 0.639.
-
-`*` The hash `paraphrase_zh` score is a tokenizer artifact, not semantic
-evidence: `正在检查缓存。测试失败。` and `我在检查缓存，回归测试没通过。` share
-only the punctuation token `。` (twice in the first text, once in the second),
-and with only two 8-d token sums the shared punctuation dominates the cosine.
-The same contiguous-Han-as-one-token behavior affects all Chinese hashing
-probes.
-
-Other observations, stated as probe outcomes rather than conclusions:
-
-- Frozen embeddings separate cross-lingual and repeated-failure paraphrases
-  from unrelated text better than hashing on these pairs (-0.346 → 0.620 and
-  0.142 → 0.575).
-- Neither encoder separates antonyms or quoted mentions cleanly: embedding
-  antonym cosine is 0.446 (expected different), and both give high cosine to
-  quoted-error pairs (0.796 hash, 0.833 embedding). A quoted error still
-  moves the control target almost as much as the real error.
-- Negation similarity improves under embeddings (0.571 → 0.783) but remains
-  below identity; this fixture cannot tell whether that is enough for control.
-
-## 5. What this does and does not establish
+## 4. What this does and does not establish
 
 Established:
 
-- The Python baseline is now the same function as the browser controller.
-- The harness enforces causal-prefix feeding, determinism, and truncation
-  invariance; a degenerate constant control is measured alongside.
-- On this fixed fixture, both hashing and frozen embeddings produce bounded,
-  non-constant, deterministic control trajectories; hashing is ~500× faster
-  at p50 on this CPU; frozen embeddings have higher probe alignment on the
-  hand-authored paraphrase/cross-lingual pairs but not on antonym/quoted-error
-  contrasts.
+- Python hashing matches the browser `encode()`; embedding long prefixes now
+  keep the newest tokens instead of silently dropping them, demonstrated by
+  nonzero long-prefix max-abs differences and token accounting.
+- The harness enforces causal-prefix feeding, determinism, truncation
+  invariance, and bounds; a degenerate constant control is measured alongside.
+- Timestamped events, idle/missing markers, and timestamp-driven frame counts
+  replay deterministically; required encoder failures are loud.
+- Across 10 projection seeds, projected probe numbers vary substantially, so
+  seed spread is reported next to raw embedding scores and single-seed values.
+- On this fixture, hash p50 is ~400× faster than embedding p50 (0.027145 ms vs
+  10.952209 ms); both are bounded and non-constant.
 
 Explicitly NOT claimed (未宣称清单):
 
-- No semantic understanding, emotion recognition, or inference of hidden
-  states; the 8-d control vector comes from untrained hashing or a fixed
-  random projection.
-- No claim that synthetic streams or probe pairs represent real agent
+- No semantic understanding, emotion recognition, or hidden-state inference;
+  the 8-d control comes from untrained hashing or fixed random projections.
+- No claim that synthetic streams/probes/time points represent real agent
   behavior, real conversations, or human judgment.
-- No trained embedding + MLP or embedding + GRU results; no activation
-  probes; no open-weight model experiments.
-- No human preference, usability, or distraction-control results.
-- No claim of cross-language generality beyond the few probe pairs; no claim
-  that punctuation-artifact cosines reflect meaning.
-- No latency claim beyond this single CPU run with n = 35 events; p95 is
-  sample-limited and no GPU numbers exist.
+- No trained embedding + MLP / GRU results, no activation probes, no
+  open-weight model experiments.
+- No human preference, usability, or attention-control results.
+- No cross-language generality beyond the probe pairs; punctuation/hash
+  artifacts are not semantic evidence.
+- No claim that 10 seeds estimate a population distribution; spread is
+  descriptive for these specific seeds.
+- Raw embeddings are not rendered; only probe cosines are reported for them.
+- No latency claim beyond this single CPU environment; p95 is coarse at
+  n = 54 and varies between runs; no GPU numbers.
 - Browser parity is verified at the `encode()` function level via Node, not
   through DOM/canvas interaction tests.
 
-## 6. Next steps
+## 5. Next steps
 
 1. Replace hand-authored fixtures with consented, timestamped public text and
-   tool-event streams (redacted; no private reasoning), keeping whole
-   conversations in one split.
+   tool-event streams (redacted; no private reasoning), preserving whole
+   conversations per split.
 2. Train and evaluate embedding + MLP (stateless) and embedding + GRU
    (recurrent) on those splits against hash and constant baselines, reporting
-   the same checks/metrics plus human blinded pairwise preference.
-3. Add a browser DOM/canvas interaction test for `index.html` and keep its
+   the same checks/metrics, seed spread, and human blinded pairwise preference.
+3. Keep the embedding tail window and raw-token accounting when comparing
+   trained controllers; decide whether a shared token budget is needed for a
+   specific comparison.
+4. Add a browser DOM/canvas interaction test for `index.html` and keep its
    encoder in parity with `hash_encode`.
-4. Evaluate whether CJK word segmentation should replace the contiguous-Han
-   token rule; that would change the hashing baseline and needs a new golden
-   vector set.
-5. Test activation probes on open-weight models only after the shared
-   representation shows value on the above.
+5. Evaluate whether CJK word segmentation should replace the contiguous-Han
+   token rule; that changes the hashing baseline and needs new golden vectors.
+6. Test activation probes on open-weight models only after the shared
+   representation shows value above.
 
-## 7. Self-review notes
+## 6. Self-review notes
 
-- Caught before commit: a dead conditional left in `metrics()` was removed.
-- Caught by unit test: my first expected `target_variation` was 4.0 for
-  `[[0,0],[1,1]]`; the correct sum is 2.0, and the test was corrected.
-- Caught during self-review: `valid_bounds` was initially hardcoded to `True`;
-  it now aggregates per-stream target bounds and probe target bounds, and
-  invalid-target rejection (NaN, wrong length, out of range) has its own test.
-- Constant-zero settle lag (1 frame) was found to be trivially optimal; the
-  report flags it rather than ranking it as an improvement.
-- The hash Chinese paraphrase score was traced to shared punctuation tokens
-  before writing the findings, and is reported with an artifact note.
-- Truncation invariance is checked at `events[:-1]`; every intermediate prefix
-  is separately covered by the recorder equality check.
-- Pooled latency is measured on a fresh replay rather than reusing the check
-  pass, so recorder bookkeeping is not included in latency.
+- Earlier round: removed dead conditional in `metrics()`; corrected a wrong
+  `target_variation` test expectation (2.0, not 4.0); replaced hardcoded
+  `valid_bounds: true` with computed stream/probe/long-prefix bounds checks and
+  invalid-target rejection tests.
+- This round: `frame_count` switched from Python banker's rounding to explicit
+  round-half-up; timestamped test expectation corrected (second target starts
+  at frame 60, not 30, because the idle interval renders frames before it).
+- Pre-fix embedding truncation was reproduced before changing code (cosine 1.0
+  for differing tails on a 206-token prefix); post-fix probes and context
+  counts are from the recorded run in `results/p1_eval.json`.
+- Long-prefix cosines are diluted by the shared head; L2 and max-abs-diff are
+  reported and used in tests instead of cosine thresholds.
+- Secondary projection seeds share cached raw embeddings; only primary-seed
+  latency is reported, and this is stated in the output metadata/findings.
+- Bounds checks now cover probe and long-prefix outputs in addition to stream
+  targets; invalid-target rejection has explicit tests.
+- Required/optional encoder behavior is tested with an injected failing
+  factory, not by uninstalling the real model.

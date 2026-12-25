@@ -5,6 +5,10 @@ phenomena named in ``research/protocol.md``. They are NOT real agent traces,
 not consented user data, and not semantic gold labels. They exist so that
 encoders can be compared on identical inputs and so that future trained
 models have a fixed smoke-test fixture.
+
+Stream events are either legacy strings (1000 ms apart) or timestamped dicts
+``{"t_ms": int, "text": str | None}``. ``text: None`` marks a timestamped idle
+or missing-event point: the target is held and no encoder call occurs.
 """
 from __future__ import annotations
 
@@ -138,6 +142,53 @@ STREAMS = [
             "Waiting for the remote runner.",
         ],
     },
+    {
+        "id": "en_long_prefix_window",
+        "conversation_id": "long-prefix-en",
+        "lang": "en",
+        "split": "test",
+        "tags": ["long_prefix", "failure", "recovery"],
+        "events": [
+            "Inspecting the cache invalidation path because stale values keep reappearing during the nightly regression run.",
+            "The asynchronous writer restores old values after the handler appears to have finished its work.",
+            "Reproduced the failure with the version guard temporarily disabled in a local branch.",
+            "Adding an explicit version check before every asynchronous write completes in the cache layer.",
+            "Running the cache regression suite against the patched writer while watching for stale reads.",
+            "The first test run passes and the second run passes without any version guard warnings.",
+            "Documenting the ordering assumption in the cache module contract for future maintainers.",
+            "The team reviews the asynchronous write ordering and confirms the version guard requirement.",
+            "Merging the change locally and rerunning the full cache regression suite one more time.",
+            "Final regression run passes after the version guard change ships to the test environment.",
+        ],
+    },
+    {
+        "id": "en_timestamped_idle_gap",
+        "conversation_id": "timestamped-idle-en",
+        "lang": "en",
+        "split": "val",
+        "tags": ["timestamped", "idle", "failure", "recovery"],
+        "events": [
+            {"t_ms": 0, "text": "Inspecting the cache."},
+            {"t_ms": 1500, "text": "Tests failed."},
+            {"t_ms": 6000, "text": None},
+            {"t_ms": 7500, "text": "Found stale writer."},
+            {"t_ms": 9000, "text": "Tests passed."},
+        ],
+    },
+    {
+        "id": "en_timestamped_burst",
+        "conversation_id": "timestamped-burst-en",
+        "lang": "en",
+        "split": "train",
+        "tags": ["timestamped", "repeated_failure", "recovery"],
+        "events": [
+            {"t_ms": 0, "text": "Starting the build."},
+            {"t_ms": 100, "text": "Build failed on worker one."},
+            {"t_ms": 250, "text": "Build failed again on retry."},
+            {"t_ms": 5200, "text": "Waiting for the rollback to finish."},
+            {"t_ms": 6000, "text": "Build passed after rollback."},
+        ],
+    },
 ]
 
 TRACES = [stream["events"] for stream in STREAMS]
@@ -238,8 +289,27 @@ PROBES = [
     },
 ]
 
+# Long-prefix probes: the newest tokens must stay visible after a long head.
+# Cosines alone are diluted by the long shared head, so the harness also
+# reports L2 and max-abs difference between the two targets.
+LONG_PREFIX_FILLER = " ".join(["cache invalidation context line"] * 40)
+
+LONG_PREFIX_PROBES = [
+    {
+        "id": "tail_outcome_visible",
+        "expect": "different",
+        "a": LONG_PREFIX_FILLER + " Tests failed.",
+        "b": LONG_PREFIX_FILLER + " Tests passed.",
+    },
+    {
+        "id": "tail_action_visible",
+        "expect": "different",
+        "a": LONG_PREFIX_FILLER + " Rolling back the deployment.",
+        "b": LONG_PREFIX_FILLER + " Deploying the cached change.",
+    },
+]
+
 PROTOCOL_PHENOMENA = {
-    "zh",
     "quoted_error",
     "negation",
     "repeated_failure",
@@ -247,4 +317,6 @@ PROTOCOL_PHENOMENA = {
     "missing_events",
     "idle",
     "paraphrase",
+    "long_prefix",
+    "timestamped",
 }

@@ -3,6 +3,10 @@
 The encoder is imported from ``encoders.py`` and is bit-exact with the
 browser prototype's signed feature hashing. Stream material lives in
 ``traces.py``.
+
+Events may be legacy strings (uniform 1000 ms steps) or timestamped dicts
+``{"t_ms": int, "text": str | None}``. A ``None``/empty text is an idle or
+missing-event marker: the target is held and no encoder call is made.
 """
 from __future__ import annotations
 
@@ -11,53 +15,129 @@ import math
 import statistics
 import time
 
-from encoders import ALPHA, DIM, STEPS_PER_EVENT, hash_encode
-from traces import STREAMS, TRACES
+from encoders import ALPHA, DIM, hash_encode
+from traces import STREAMS
 
 # Backwards-compatible exports for ``embedding.py`` and external scripts.
 encode = hash_encode
+
+FRAME_MS = 50
+EVENT_STEP_MS = 1000
+TAIL_MS = 1000
+
+
+def normalize_events(events) -> list[dict]:
+    """Normalize legacy strings and timestamped dicts to sorted event dicts."""
+    normalized = []
+    previous_t = None
+    for index, event in enumerate(events):
+        if isinstance(event, str):
+            t_ms = 0 if previous_t is None else previous_t + EVENT_STEP_MS
+            text = event
+        elif isinstance(event, dict):
+            if "t_ms" not in event:
+                raise ValueError(f"timestamped event missing t_ms: {event!r}")
+            t_ms = event["t_ms"]
+            if not isinstance(t_ms, (int, float)) or isinstance(t_ms, bool):
+                raise ValueError(f"event t_ms must be numeric: {event!r}")
+            if t_ms < 0:
+                raise ValueError(f"event t_ms must be non-negative: {event!r}")
+            text = event.get("text")
+            if text is not None and not isinstance(text, str):
+                raise ValueError(f"event text must be str or None: {event!r}")
+        else:
+            raise ValueError(f"unsupported event type: {type(event).__name__}")
+        if previous_t is not None and t_ms < previous_t:
+            raise ValueError(
+                f"event timestamps must be non-decreasing: {previous_t} -> {t_ms}"
+            )
+        normalized.append({"t_ms": t_ms, "text": text})
+        previous_t = t_ms
+    return normalized
+
+
+def event_prefixes(events) -> list[str]:
+    """Causal prefixes for text-bearing events (no call for idle markers)."""
+    prefixes = []
+    parts: list[str] = []
+    for event in normalize_events(events):
+        text = event["text"]
+        if text is not None and text != "":
+            parts.append(text)
+            prefixes.append(" ".join(parts))
+    return prefixes
+
+
+def frame_count(elapsed_ms, frame_ms: float) -> int:
+    if elapsed_ms <= 0:
+        return 0
+    # Round half up to the nearest frame.
+    return max(0, int((elapsed_ms + frame_ms / 2.0) // frame_ms))
 
 
 def replay_detailed(
     events,
     encoder=hash_encode,
     alpha=ALPHA,
-    steps=STEPS_PER_EVENT,
     idle_frames_after=0,
+    frame_ms: float = FRAME_MS,
+    tail_ms: float = TAIL_MS,
 ):
-    """Replay one stream causally.
+    """Replay one stream causally on a timestamped frame grid.
 
-    The encoder is called once per event with exactly the prefix seen so far;
-    the caller-controlled prefix is the only channel through which future
-    events could leak. Returns a dict with per-frame history, per-event
-    targets/starts, latencies, and post-stream idle frames.
+    The encoder is called once per text-bearing event with exactly the prefix
+    seen so far; the caller-controlled prefix is the only channel through which
+    future events could leak. Between events (and after the last event for
+    ``tail_ms``) the renderer advances at ``frame_ms`` resolution while the
+    target is held. Returns per-frame history, per-encoded-event targets and
+    starts, latencies, normalized events, and post-stream idle frames.
     """
+    if frame_ms <= 0:
+        raise ValueError("frame_ms must be positive")
+    normalized = normalize_events(events)
     state = [0.0] * DIM
     history: list[list[float]] = []
     latency_ms: list[float] = []
     starts: list[int] = []
     targets: list[list[float]] = []
-    events = list(events)
-    for i in range(len(events)):
-        prefix = " ".join(events[: i + 1])
-        start = time.perf_counter_ns()
-        target = list(encoder(prefix))
-        latency_ms.append((time.perf_counter_ns() - start) / 1e6)
-        if len(target) != DIM or not all(
-            math.isfinite(x) and abs(x) <= 1.0 for x in target
-        ):
-            raise ValueError(f"encoder returned invalid target: {target!r}")
-        starts.append(len(history))
-        targets.append(target)
-        for _ in range(steps):
-            state = [x + alpha * (y - x) for x, y in zip(state, target)]
+    parts: list[str] = []
+    current_target = [0.0] * DIM
+
+    for i, event in enumerate(normalized):
+        t_ms = event["t_ms"]
+        text = event["text"]
+        if text is not None and text != "":
+            parts.append(text)
+            prefix = " ".join(parts)
+            start = time.perf_counter_ns()
+            target = list(encoder(prefix))
+            latency_ms.append((time.perf_counter_ns() - start) / 1e6)
+            if len(target) != DIM or not all(
+                math.isfinite(x) and abs(x) <= 1.0 for x in target
+            ):
+                raise ValueError(f"encoder returned invalid target: {target!r}")
+            starts.append(len(history))
+            targets.append(target)
+            current_target = target
+
+        next_t_ms = (
+            normalized[i + 1]["t_ms"]
+            if i + 1 < len(normalized)
+            else t_ms + tail_ms
+        )
+        frames = frame_count(next_t_ms - t_ms, frame_ms)
+        for _ in range(frames):
+            state = [
+                x + alpha * (y - x) for x, y in zip(state, current_target)
+            ]
             history.append(list(state))
 
     idle_states: list[list[float]] = []
     if idle_frames_after:
-        target = targets[-1] if targets else [0.0] * DIM
         for _ in range(idle_frames_after):
-            state = [x + alpha * (y - x) for x, y in zip(state, target)]
+            state = [
+                x + alpha * (y - x) for x, y in zip(state, current_target)
+            ]
             history.append(list(state))
             idle_states.append(list(state))
 
@@ -66,18 +146,21 @@ def replay_detailed(
         "latency_ms": latency_ms,
         "starts": starts,
         "targets": targets,
+        "events": normalized,
+        "frame_ms": frame_ms,
+        "tail_ms": tail_ms,
         "idle_states": idle_states,
     }
 
 
-def replay(events, encoder=hash_encode):
+def replay(events, encoder=hash_encode, **kwargs):
     """Backwards-compatible two-value return: (history, latency_ms)."""
-    detailed = replay_detailed(events, encoder)
+    detailed = replay_detailed(events, encoder, **kwargs)
     return detailed["history"], detailed["latency_ms"]
 
 
 def settle_lag_frames(history, starts, targets, tolerance=0.05):
-    """Frames after each event until state is within tolerance of its target."""
+    """Frames after each encoded event until state is near its target."""
     lags = []
     for i, (start, target) in enumerate(zip(starts, targets)):
         end = starts[i + 1] if i + 1 < len(starts) else len(history)
@@ -154,7 +237,10 @@ if __name__ == "__main__":
     results = []
     for stream in STREAMS:
         detailed = replay_detailed(
-            stream["events"], idle_frames_after=stream.get("idle_frames_after", 0)
+            stream["events"],
+            idle_frames_after=stream.get("idle_frames_after", 0),
+            frame_ms=stream.get("frame_ms", FRAME_MS),
+            tail_ms=stream.get("tail_ms", TAIL_MS),
         )
         history = detailed["history"]
         results.append(
