@@ -1,0 +1,1168 @@
+{
+  "schema_version": "p2-teacher-fixture-v1",
+  "created": "2026-12-26",
+  "provenance": {
+    "kind": "synthetic_teacher_smoke_test_only",
+    "authored_by": [
+      "DeepSeek synthetic fixture agent"
+    ],
+    "human_ratings": false,
+    "real_agent_traces": false,
+    "derived_from_embedding_projections": false,
+    "derived_from_p1_evaluation_probes": false,
+    "target_semantics": "Abstract 8-float control coordinates for optimization and memory smoke tests; no emotion labels or emotion-to-effect table.",
+    "target_generation": "Each group has hand-authored 8-float target waypoints at consecutive beats; both paraphrase variants in the group inherit those beat targets. No embedding model or projection is used.",
+    "usage_constraints": "Synthetic smoke test only. Do not report as human-rated, semantically validated, real agent data, or visual-quality evidence. Do not train on the P1 evaluation probes.",
+    "split_policy": "Whole paraphrase groups, repositories, and conversations stay within one split; no group crosses splits."
+  },
+  "target_dim": 8,
+  "target_range": [
+    -1.0,
+    1.0
+  ],
+  "allowed_event_kinds": [
+    "status_text",
+    "tool_event",
+    "user_message"
+  ],
+  "splits": {
+    "train": {
+      "groups": [
+        "p2-g1",
+        "p2-g2"
+      ],
+      "conversations": [
+        "p2-c01",
+        "p2-c02",
+        "p2-c03",
+        "p2-c04"
+      ]
+    },
+    "val": {
+      "groups": [
+        "p2-g3",
+        "p2-g4"
+      ],
+      "conversations": [
+        "p2-c05",
+        "p2-c06",
+        "p2-c07",
+        "p2-c08"
+      ]
+    },
+    "test": {
+      "groups": [
+        "p2-g5",
+        "p2-g6"
+      ],
+      "conversations": [
+        "p2-c09",
+        "p2-c10",
+        "p2-c11",
+        "p2-c12"
+      ]
+    }
+  },
+  "groups": [
+    {
+      "group_id": "p2-g1",
+      "repository_id": "p2-repo-a",
+      "split": "train",
+      "conversation_ids": [
+        "p2-c01",
+        "p2-c02"
+      ],
+      "target_provenance": "synthetic hand-authored 8-float waypoints, one per beat, shared by the paraphrase variants"
+    },
+    {
+      "group_id": "p2-g2",
+      "repository_id": "p2-repo-a",
+      "split": "train",
+      "conversation_ids": [
+        "p2-c03",
+        "p2-c04"
+      ],
+      "target_provenance": "synthetic hand-authored 8-float waypoints, one per beat, shared by the paraphrase variants"
+    },
+    {
+      "group_id": "p2-g3",
+      "repository_id": "p2-repo-b",
+      "split": "val",
+      "conversation_ids": [
+        "p2-c05",
+        "p2-c06"
+      ],
+      "target_provenance": "synthetic hand-authored 8-float waypoints, one per beat, shared by the paraphrase variants"
+    },
+    {
+      "group_id": "p2-g4",
+      "repository_id": "p2-repo-b",
+      "split": "val",
+      "conversation_ids": [
+        "p2-c07",
+        "p2-c08"
+      ],
+      "target_provenance": "synthetic hand-authored 8-float waypoints, one per beat, shared by the paraphrase variants"
+    },
+    {
+      "group_id": "p2-g5",
+      "repository_id": "p2-repo-c",
+      "split": "test",
+      "conversation_ids": [
+        "p2-c09",
+        "p2-c10"
+      ],
+      "target_provenance": "synthetic hand-authored 8-float waypoints, one per beat, shared by the paraphrase variants"
+    },
+    {
+      "group_id": "p2-g6",
+      "repository_id": "p2-repo-c",
+      "split": "test",
+      "conversation_ids": [
+        "p2-c11",
+        "p2-c12"
+      ],
+      "target_provenance": "synthetic hand-authored 8-float waypoints, one per beat, shared by the paraphrase variants"
+    }
+  ],
+  "conversations": [
+    {
+      "conversation_id": "p2-c01",
+      "group_id": "p2-g1",
+      "repository_id": "p2-repo-a",
+      "split": "train",
+      "provenance": {
+        "kind": "synthetic_teacher_smoke",
+        "human_ratings": false,
+        "authored_by": "DeepSeek synthetic fixture agent",
+        "target_source": "group waypoints inherited by paraphrase variant"
+      },
+      "events": [
+        {
+          "t_ms": 0,
+          "kind": "user_message",
+          "text": "Opening the latency dashboard for the payments service.",
+          "target": [
+            0.0,
+            0.04,
+            -0.03,
+            0.02,
+            0.05,
+            -0.02,
+            0.0,
+            0.03
+          ]
+        },
+        {
+          "t_ms": 900,
+          "kind": "status_text",
+          "text": "The p99 curve climbs sharply after the connection pool change.",
+          "target": [
+            0.18,
+            -0.12,
+            0.1,
+            -0.15,
+            0.22,
+            0.08,
+            -0.18,
+            0.14
+          ]
+        },
+        {
+          "t_ms": 2300,
+          "kind": "tool_event",
+          "text": "Collecting traces from the gateway to find where sockets queue.",
+          "target": [
+            0.42,
+            -0.3,
+            0.28,
+            -0.34,
+            0.12,
+            -0.16,
+            -0.32,
+            0.36
+          ]
+        },
+        {
+          "t_ms": 4100,
+          "kind": "status_text",
+          "text": "Adding a short warmup probe before live traffic reaches the pool.",
+          "target": [
+            0.26,
+            -0.08,
+            0.12,
+            -0.12,
+            -0.06,
+            0.12,
+            -0.14,
+            0.2
+          ]
+        },
+        {
+          "t_ms": 6200,
+          "kind": "status_text",
+          "text": "The latest rollout shows the latency curve back near its baseline.",
+          "target": [
+            0.06,
+            0.1,
+            -0.08,
+            0.04,
+            -0.18,
+            0.22,
+            0.08,
+            0.02
+          ]
+        }
+      ]
+    },
+    {
+      "conversation_id": "p2-c02",
+      "group_id": "p2-g1",
+      "repository_id": "p2-repo-a",
+      "split": "train",
+      "provenance": {
+        "kind": "synthetic_teacher_smoke",
+        "human_ratings": false,
+        "authored_by": "DeepSeek synthetic fixture agent",
+        "target_source": "group waypoints inherited by paraphrase variant"
+      },
+      "events": [
+        {
+          "t_ms": 0,
+          "kind": "user_message",
+          "text": "Pulling up the payments service latency charts now.",
+          "target": [
+            0.0,
+            0.04,
+            -0.03,
+            0.02,
+            0.05,
+            -0.02,
+            0.0,
+            0.03
+          ]
+        },
+        {
+          "t_ms": 1100,
+          "kind": "status_text",
+          "text": "After the pool rollout, the p99 line jumps much higher.",
+          "target": [
+            0.18,
+            -0.12,
+            0.1,
+            -0.15,
+            0.22,
+            0.08,
+            -0.18,
+            0.14
+          ]
+        },
+        {
+          "t_ms": 2600,
+          "kind": "tool_event",
+          "text": "Reading gateway span logs to locate the socket waiting point.",
+          "target": [
+            0.42,
+            -0.3,
+            0.28,
+            -0.34,
+            0.12,
+            -0.16,
+            -0.32,
+            0.36
+          ]
+        },
+        {
+          "t_ms": 4500,
+          "kind": "status_text",
+          "text": "Introducing a warmup check ahead of production requests.",
+          "target": [
+            0.26,
+            -0.08,
+            0.12,
+            -0.12,
+            -0.06,
+            0.12,
+            -0.14,
+            0.2
+          ]
+        },
+        {
+          "t_ms": 6800,
+          "kind": "status_text",
+          "text": "With the new rollout, response times settle near the earlier level.",
+          "target": [
+            0.06,
+            0.1,
+            -0.08,
+            0.04,
+            -0.18,
+            0.22,
+            0.08,
+            0.02
+          ]
+        }
+      ]
+    },
+    {
+      "conversation_id": "p2-c03",
+      "group_id": "p2-g2",
+      "repository_id": "p2-repo-a",
+      "split": "train",
+      "provenance": {
+        "kind": "synthetic_teacher_smoke",
+        "human_ratings": false,
+        "authored_by": "DeepSeek synthetic fixture agent",
+        "target_source": "group waypoints inherited by paraphrase variant"
+      },
+      "events": [
+        {
+          "t_ms": 0,
+          "kind": "user_message",
+          "text": "Planning the billing table migration onto a fresh read replica.",
+          "target": [
+            -0.04,
+            0.06,
+            0.02,
+            -0.05,
+            0.03,
+            0.04,
+            -0.04,
+            0.01
+          ]
+        },
+        {
+          "t_ms": 800,
+          "kind": "status_text",
+          "text": "The backfill query is taking far longer than the rehearsal predicted.",
+          "target": [
+            -0.2,
+            0.24,
+            -0.12,
+            0.18,
+            -0.16,
+            0.2,
+            0.1,
+            -0.18
+          ]
+        },
+        {
+          "t_ms": 2100,
+          "kind": "tool_event",
+          "text": "Checking replica lag and index build progress in the console.",
+          "target": [
+            -0.38,
+            0.42,
+            -0.26,
+            0.36,
+            -0.3,
+            0.34,
+            0.22,
+            -0.32
+          ]
+        },
+        {
+          "t_ms": 3600,
+          "kind": "status_text",
+          "text": "Switching the reporting reads to the replica after lag drops.",
+          "target": [
+            -0.16,
+            0.18,
+            -0.08,
+            0.14,
+            -0.1,
+            0.12,
+            0.06,
+            -0.1
+          ]
+        }
+      ]
+    },
+    {
+      "conversation_id": "p2-c04",
+      "group_id": "p2-g2",
+      "repository_id": "p2-repo-a",
+      "split": "train",
+      "provenance": {
+        "kind": "synthetic_teacher_smoke",
+        "human_ratings": false,
+        "authored_by": "DeepSeek synthetic fixture agent",
+        "target_source": "group waypoints inherited by paraphrase variant"
+      },
+      "events": [
+        {
+          "t_ms": 0,
+          "kind": "user_message",
+          "text": "Preparing to move the billing records to a second read replica.",
+          "target": [
+            -0.04,
+            0.06,
+            0.02,
+            -0.05,
+            0.03,
+            0.04,
+            -0.04,
+            0.01
+          ]
+        },
+        {
+          "t_ms": 1000,
+          "kind": "status_text",
+          "text": "Our timed rehearsal underestimated how long the copy step needs.",
+          "target": [
+            -0.2,
+            0.24,
+            -0.12,
+            0.18,
+            -0.16,
+            0.2,
+            0.1,
+            -0.18
+          ]
+        },
+        {
+          "t_ms": 2500,
+          "kind": "tool_event",
+          "text": "Inspecting replication delay and index completion metrics.",
+          "target": [
+            -0.38,
+            0.42,
+            -0.26,
+            0.36,
+            -0.3,
+            0.34,
+            0.22,
+            -0.32
+          ]
+        },
+        {
+          "t_ms": 4200,
+          "kind": "status_text",
+          "text": "Pointing report queries at the replica once the delay clears.",
+          "target": [
+            -0.16,
+            0.18,
+            -0.08,
+            0.14,
+            -0.1,
+            0.12,
+            0.06,
+            -0.1
+          ]
+        }
+      ]
+    },
+    {
+      "conversation_id": "p2-c05",
+      "group_id": "p2-g3",
+      "repository_id": "p2-repo-b",
+      "split": "val",
+      "provenance": {
+        "kind": "synthetic_teacher_smoke",
+        "human_ratings": false,
+        "authored_by": "DeepSeek synthetic fixture agent",
+        "target_source": "group waypoints inherited by paraphrase variant"
+      },
+      "events": [
+        {
+          "t_ms": 0,
+          "kind": "user_message",
+          "text": "Reviewing the retry policy for the email delivery queue.",
+          "target": [
+            0.02,
+            -0.03,
+            0.04,
+            0.0,
+            -0.02,
+            0.05,
+            0.01,
+            -0.04
+          ]
+        },
+        {
+          "t_ms": 700,
+          "kind": "status_text",
+          "text": "A burst of provider timeouts filled the retry lane with stale jobs.",
+          "target": [
+            0.14,
+            0.16,
+            -0.1,
+            0.12,
+            0.18,
+            -0.12,
+            0.2,
+            -0.16
+          ]
+        },
+        {
+          "t_ms": 1900,
+          "kind": "tool_event",
+          "text": "Inspecting queue depth and the oldest messages in the dead-letter list.",
+          "target": [
+            0.3,
+            0.34,
+            -0.24,
+            0.28,
+            0.36,
+            -0.26,
+            0.4,
+            -0.3
+          ]
+        },
+        {
+          "t_ms": 3300,
+          "kind": "status_text",
+          "text": "Adding jittered backoff and capping attempts per recipient.",
+          "target": [
+            0.18,
+            0.2,
+            -0.12,
+            0.16,
+            0.22,
+            -0.14,
+            0.24,
+            -0.18
+          ]
+        },
+        {
+          "t_ms": 5200,
+          "kind": "status_text",
+          "text": "The latest send round cleared the queue with no leftover backlog.",
+          "target": [
+            0.04,
+            0.06,
+            -0.02,
+            0.05,
+            0.08,
+            -0.03,
+            0.07,
+            -0.05
+          ]
+        }
+      ]
+    },
+    {
+      "conversation_id": "p2-c06",
+      "group_id": "p2-g3",
+      "repository_id": "p2-repo-b",
+      "split": "val",
+      "provenance": {
+        "kind": "synthetic_teacher_smoke",
+        "human_ratings": false,
+        "authored_by": "DeepSeek synthetic fixture agent",
+        "target_source": "group waypoints inherited by paraphrase variant"
+      },
+      "events": [
+        {
+          "t_ms": 0,
+          "kind": "user_message",
+          "text": "Looking over how the message queue handles delivery retries.",
+          "target": [
+            0.02,
+            -0.03,
+            0.04,
+            0.0,
+            -0.02,
+            0.05,
+            0.01,
+            -0.04
+          ]
+        },
+        {
+          "t_ms": 1200,
+          "kind": "status_text",
+          "text": "Provider timeouts piled stale tasks into the retry lane.",
+          "target": [
+            0.14,
+            0.16,
+            -0.1,
+            0.12,
+            0.18,
+            -0.12,
+            0.2,
+            -0.16
+          ]
+        },
+        {
+          "t_ms": 2400,
+          "kind": "tool_event",
+          "text": "Reading queue length metrics and listing dead-letter entries.",
+          "target": [
+            0.3,
+            0.34,
+            -0.24,
+            0.28,
+            0.36,
+            -0.26,
+            0.4,
+            -0.3
+          ]
+        },
+        {
+          "t_ms": 3900,
+          "kind": "status_text",
+          "text": "Introducing randomized delays and a hard limit on retries.",
+          "target": [
+            0.18,
+            0.2,
+            -0.12,
+            0.16,
+            0.22,
+            -0.14,
+            0.24,
+            -0.18
+          ]
+        },
+        {
+          "t_ms": 6000,
+          "kind": "status_text",
+          "text": "Today's dispatch drained the backlog completely.",
+          "target": [
+            0.04,
+            0.06,
+            -0.02,
+            0.05,
+            0.08,
+            -0.03,
+            0.07,
+            -0.05
+          ]
+        }
+      ]
+    },
+    {
+      "conversation_id": "p2-c07",
+      "group_id": "p2-g4",
+      "repository_id": "p2-repo-b",
+      "split": "val",
+      "provenance": {
+        "kind": "synthetic_teacher_smoke",
+        "human_ratings": false,
+        "authored_by": "DeepSeek synthetic fixture agent",
+        "target_source": "group waypoints inherited by paraphrase variant"
+      },
+      "events": [
+        {
+          "t_ms": 0,
+          "kind": "user_message",
+          "text": "Checking the image upload pipeline after the weekend traffic dip.",
+          "target": [
+            -0.02,
+            -0.04,
+            0.03,
+            0.05,
+            -0.03,
+            0.01,
+            0.04,
+            -0.02
+          ]
+        },
+        {
+          "t_ms": 600,
+          "kind": "status_text",
+          "text": "Thumbnail workers are starving while full-size transcodes hog the pool.",
+          "target": [
+            -0.12,
+            -0.22,
+            0.18,
+            0.24,
+            -0.16,
+            0.1,
+            0.22,
+            -0.14
+          ]
+        },
+        {
+          "t_ms": 1700,
+          "kind": "tool_event",
+          "text": "Sampling worker queues and measuring per-stage wait times.",
+          "target": [
+            -0.3,
+            -0.4,
+            0.34,
+            0.42,
+            -0.3,
+            0.2,
+            0.38,
+            -0.26
+          ]
+        },
+        {
+          "t_ms": 3000,
+          "kind": "status_text",
+          "text": "Splitting thumbnails and full-size jobs into separate worker pools.",
+          "target": [
+            -0.16,
+            -0.2,
+            0.16,
+            0.2,
+            -0.14,
+            0.08,
+            0.18,
+            -0.12
+          ]
+        }
+      ]
+    },
+    {
+      "conversation_id": "p2-c08",
+      "group_id": "p2-g4",
+      "repository_id": "p2-repo-b",
+      "split": "val",
+      "provenance": {
+        "kind": "synthetic_teacher_smoke",
+        "human_ratings": false,
+        "authored_by": "DeepSeek synthetic fixture agent",
+        "target_source": "group waypoints inherited by paraphrase variant"
+      },
+      "events": [
+        {
+          "t_ms": 0,
+          "kind": "user_message",
+          "text": "Taking a look at the upload pipeline following a quiet weekend.",
+          "target": [
+            -0.02,
+            -0.04,
+            0.03,
+            0.05,
+            -0.03,
+            0.01,
+            0.04,
+            -0.02
+          ]
+        },
+        {
+          "t_ms": 900,
+          "kind": "status_text",
+          "text": "Full-resolution jobs crowd out thumbnail workers in the shared pool.",
+          "target": [
+            -0.12,
+            -0.22,
+            0.18,
+            0.24,
+            -0.16,
+            0.1,
+            0.22,
+            -0.14
+          ]
+        },
+        {
+          "t_ms": 2200,
+          "kind": "tool_event",
+          "text": "Gathering queue samples to see where stages stall.",
+          "target": [
+            -0.3,
+            -0.4,
+            0.34,
+            0.42,
+            -0.3,
+            0.2,
+            0.38,
+            -0.26
+          ]
+        },
+        {
+          "t_ms": 3800,
+          "kind": "status_text",
+          "text": "Giving thumbnails their own worker pool away from large files.",
+          "target": [
+            -0.16,
+            -0.2,
+            0.16,
+            0.2,
+            -0.14,
+            0.08,
+            0.18,
+            -0.12
+          ]
+        }
+      ]
+    },
+    {
+      "conversation_id": "p2-c09",
+      "group_id": "p2-g5",
+      "repository_id": "p2-repo-c",
+      "split": "test",
+      "provenance": {
+        "kind": "synthetic_teacher_smoke",
+        "human_ratings": false,
+        "authored_by": "DeepSeek synthetic fixture agent",
+        "target_source": "group waypoints inherited by paraphrase variant"
+      },
+      "events": [
+        {
+          "t_ms": 0,
+          "kind": "user_message",
+          "text": "Beginning a full rebuild of the product search index.",
+          "target": [
+            0.01,
+            0.02,
+            -0.01,
+            0.03,
+            0.0,
+            -0.02,
+            0.02,
+            -0.01
+          ]
+        },
+        {
+          "t_ms": 500,
+          "kind": "status_text",
+          "text": "Indexing throughput drops once the shard merge phase begins.",
+          "target": [
+            -0.15,
+            -0.1,
+            0.12,
+            0.08,
+            -0.14,
+            0.16,
+            -0.1,
+            0.12
+          ]
+        },
+        {
+          "t_ms": 1500,
+          "kind": "tool_event",
+          "text": "Profiling merge threads and checking disk read throughput.",
+          "target": [
+            -0.32,
+            -0.24,
+            0.28,
+            0.2,
+            -0.3,
+            0.34,
+            -0.22,
+            0.28
+          ]
+        },
+        {
+          "t_ms": 2800,
+          "kind": "status_text",
+          "text": "Splitting the merge step into smaller background batches.",
+          "target": [
+            -0.18,
+            -0.06,
+            0.14,
+            0.1,
+            -0.16,
+            0.2,
+            -0.08,
+            0.16
+          ]
+        },
+        {
+          "t_ms": 4300,
+          "kind": "status_text",
+          "text": "The partial index shows posting lists filling evenly across shards.",
+          "target": [
+            0.08,
+            0.14,
+            -0.12,
+            -0.06,
+            0.1,
+            -0.08,
+            0.12,
+            -0.1
+          ]
+        },
+        {
+          "t_ms": 6100,
+          "kind": "status_text",
+          "text": "The rebuilt index serves fresh queries without lookup errors.",
+          "target": [
+            0.04,
+            0.06,
+            -0.05,
+            -0.02,
+            0.05,
+            -0.03,
+            0.06,
+            -0.04
+          ]
+        }
+      ]
+    },
+    {
+      "conversation_id": "p2-c10",
+      "group_id": "p2-g5",
+      "repository_id": "p2-repo-c",
+      "split": "test",
+      "provenance": {
+        "kind": "synthetic_teacher_smoke",
+        "human_ratings": false,
+        "authored_by": "DeepSeek synthetic fixture agent",
+        "target_source": "group waypoints inherited by paraphrase variant"
+      },
+      "events": [
+        {
+          "t_ms": 0,
+          "kind": "user_message",
+          "text": "Starting to regenerate the search index from scratch.",
+          "target": [
+            0.01,
+            0.02,
+            -0.01,
+            0.03,
+            0.0,
+            -0.02,
+            0.02,
+            -0.01
+          ]
+        },
+        {
+          "t_ms": 800,
+          "kind": "status_text",
+          "text": "Shard merging slows document indexing right after it starts.",
+          "target": [
+            -0.15,
+            -0.1,
+            0.12,
+            0.08,
+            -0.14,
+            0.16,
+            -0.1,
+            0.12
+          ]
+        },
+        {
+          "t_ms": 830,
+          "kind": "tool_event",
+          "text": "Measuring merge worker load and storage read speed.",
+          "target": [
+            -0.32,
+            -0.24,
+            0.28,
+            0.2,
+            -0.3,
+            0.34,
+            -0.22,
+            0.28
+          ]
+        },
+        {
+          "t_ms": 3200,
+          "kind": "status_text",
+          "text": "Breaking the merge into smaller batch jobs that run in background.",
+          "target": [
+            -0.18,
+            -0.06,
+            0.14,
+            0.1,
+            -0.16,
+            0.2,
+            -0.08,
+            0.16
+          ]
+        },
+        {
+          "t_ms": 4800,
+          "kind": "status_text",
+          "text": "Across shards, the draft index fills its posting lists at a steady rate.",
+          "target": [
+            0.08,
+            0.14,
+            -0.12,
+            -0.06,
+            0.1,
+            -0.08,
+            0.12,
+            -0.1
+          ]
+        },
+        {
+          "t_ms": 6500,
+          "kind": "status_text",
+          "text": "Queries against the new index return matches cleanly.",
+          "target": [
+            0.04,
+            0.06,
+            -0.05,
+            -0.02,
+            0.05,
+            -0.03,
+            0.06,
+            -0.04
+          ]
+        }
+      ]
+    },
+    {
+      "conversation_id": "p2-c11",
+      "group_id": "p2-g6",
+      "repository_id": "p2-repo-c",
+      "split": "test",
+      "provenance": {
+        "kind": "synthetic_teacher_smoke",
+        "human_ratings": false,
+        "authored_by": "DeepSeek synthetic fixture agent",
+        "target_source": "group waypoints inherited by paraphrase variant"
+      },
+      "events": [
+        {
+          "t_ms": 0,
+          "kind": "user_message",
+          "text": "Mapping the scheduling logic for outbound notification jobs.",
+          "target": [
+            -0.01,
+            0.01,
+            0.02,
+            -0.02,
+            0.03,
+            -0.01,
+            0.0,
+            0.02
+          ]
+        },
+        {
+          "t_ms": 400,
+          "kind": "status_text",
+          "text": "Digest sends bunch up at the top of every hour across all tenants.",
+          "target": [
+            0.12,
+            -0.18,
+            0.2,
+            -0.14,
+            0.16,
+            -0.2,
+            0.18,
+            -0.12
+          ]
+        },
+        {
+          "t_ms": 1300,
+          "kind": "tool_event",
+          "text": "Checking cron offsets and per-tenant send rates.",
+          "target": [
+            0.28,
+            -0.36,
+            0.4,
+            -0.32,
+            0.34,
+            -0.4,
+            0.38,
+            -0.28
+          ]
+        },
+        {
+          "t_ms": 2500,
+          "kind": "status_text",
+          "text": "Spreading digest dispatch across the hour with jittered offsets.",
+          "target": [
+            0.16,
+            -0.2,
+            0.22,
+            -0.18,
+            0.18,
+            -0.22,
+            0.2,
+            -0.14
+          ]
+        },
+        {
+          "t_ms": 4200,
+          "kind": "status_text",
+          "text": "Per-minute send volume now stays flat through the whole hour.",
+          "target": [
+            0.03,
+            -0.04,
+            0.05,
+            -0.04,
+            0.04,
+            -0.05,
+            0.05,
+            -0.03
+          ]
+        }
+      ]
+    },
+    {
+      "conversation_id": "p2-c12",
+      "group_id": "p2-g6",
+      "repository_id": "p2-repo-c",
+      "split": "test",
+      "provenance": {
+        "kind": "synthetic_teacher_smoke",
+        "human_ratings": false,
+        "authored_by": "DeepSeek synthetic fixture agent",
+        "target_source": "group waypoints inherited by paraphrase variant"
+      },
+      "events": [
+        {
+          "t_ms": 0,
+          "kind": "user_message",
+          "text": "Looking at how outbound notification tasks get scheduled.",
+          "target": [
+            -0.01,
+            0.01,
+            0.02,
+            -0.02,
+            0.03,
+            -0.01,
+            0.0,
+            0.02
+          ]
+        },
+        {
+          "t_ms": 700,
+          "kind": "status_text",
+          "text": "Hourly digest batches collide at the start of each hour for every tenant.",
+          "target": [
+            0.12,
+            -0.18,
+            0.2,
+            -0.14,
+            0.16,
+            -0.2,
+            0.18,
+            -0.12
+          ]
+        },
+        {
+          "t_ms": 1600,
+          "kind": "tool_event",
+          "text": "Inspecting schedule offsets and tenant throughput counters.",
+          "target": [
+            0.28,
+            -0.36,
+            0.4,
+            -0.32,
+            0.34,
+            -0.4,
+            0.38,
+            -0.28
+          ]
+        },
+        {
+          "t_ms": 2900,
+          "kind": "status_text",
+          "text": "Distributing hourly digests with randomized start offsets.",
+          "target": [
+            0.16,
+            -0.2,
+            0.22,
+            -0.18,
+            0.18,
+            -0.22,
+            0.2,
+            -0.14
+          ]
+        },
+        {
+          "t_ms": 4700,
+          "kind": "status_text",
+          "text": "Send traffic holds a steady pace minute by minute now.",
+          "target": [
+            0.03,
+            -0.04,
+            0.05,
+            -0.04,
+            0.04,
+            -0.05,
+            0.05,
+            -0.03
+          ]
+        }
+      ]
+    }
+  ]
+}
