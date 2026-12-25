@@ -1,48 +1,172 @@
-"""Deterministic causal replay baseline. Python 3.10+, standard library."""
-import hashlib
-import math
+"""Deterministic causal replay baseline. Python 3.10+, standard library.
+
+The encoder is imported from ``encoders.py`` and is bit-exact with the
+browser prototype's signed feature hashing. Stream material lives in
+``traces.py``.
+"""
+from __future__ import annotations
+
 import json
-import time
+import math
 import statistics
+import time
 
-TRACES = [
-    ["Reading cache.", "Tests failed.", "Found stale writer.", "Tests passed."],
-    ["Inspecting cache.", "Regression failed.", "Identified outdated write.", "Regression passed."],
-    ["Reading documentation.", "The phrase tests failed is an example.", "No tests were run."],
-    ["正在检查缓存。", "测试失败。", "发现过期写入。", "测试通过。"],
-]
+from encoders import ALPHA, DIM, STEPS_PER_EVENT, hash_encode
+from traces import STREAMS, TRACES
 
-def encode(prefix):
-    tokens = prefix.split()[-64:]
-    vectors = [hashlib.sha256(t.encode()).digest() for t in tokens]
-    return [math.tanh(sum(v[j]/127.5-1 for v in vectors)/math.sqrt(max(1,len(vectors)))) for j in range(8)]
+# Backwards-compatible exports for ``embedding.py`` and external scripts.
+encode = hash_encode
 
-def replay(events, encoder=encode):
-    state = [0.0]*8
-    history, latency = [], []
-    prefix = ""
-    for event in events:
-        prefix += " " + event
+
+def replay_detailed(
+    events,
+    encoder=hash_encode,
+    alpha=ALPHA,
+    steps=STEPS_PER_EVENT,
+    idle_frames_after=0,
+):
+    """Replay one stream causally.
+
+    The encoder is called once per event with exactly the prefix seen so far;
+    the caller-controlled prefix is the only channel through which future
+    events could leak. Returns a dict with per-frame history, per-event
+    targets/starts, latencies, and post-stream idle frames.
+    """
+    state = [0.0] * DIM
+    history: list[list[float]] = []
+    latency_ms: list[float] = []
+    starts: list[int] = []
+    targets: list[list[float]] = []
+    events = list(events)
+    for i in range(len(events)):
+        prefix = " ".join(events[: i + 1])
         start = time.perf_counter_ns()
-        target = encoder(prefix)
-        latency.append((time.perf_counter_ns()-start)/1e6)
-        assert len(target)==8 and all(math.isfinite(x) and abs(x)<=1 for x in target)
-        for _ in range(20):
-            state = [x+.18*(y-x) for x,y in zip(state,target)]
-            history.append(state)
-    return history, latency
+        target = list(encoder(prefix))
+        latency_ms.append((time.perf_counter_ns() - start) / 1e6)
+        if len(target) != DIM or not all(
+            math.isfinite(x) and abs(x) <= 1.0 for x in target
+        ):
+            raise ValueError(f"encoder returned invalid target: {target!r}")
+        starts.append(len(history))
+        targets.append(target)
+        for _ in range(steps):
+            state = [x + alpha * (y - x) for x, y in zip(state, target)]
+            history.append(list(state))
 
-def metrics(history):
-    delta = [[b-a for a,b in zip(x,y)] for x,y in zip(history,history[1:])]
-    return {"variation":sum(abs(v) for row in delta for v in row),
-            "acceleration":sum(abs(b-a) for x,y in zip(delta,delta[1:]) for a,b in zip(x,y)),
-            "frames":len(history)}
+    idle_states: list[list[float]] = []
+    if idle_frames_after:
+        target = targets[-1] if targets else [0.0] * DIM
+        for _ in range(idle_frames_after):
+            state = [x + alpha * (y - x) for x, y in zip(state, target)]
+            history.append(list(state))
+            idle_states.append(list(state))
+
+    return {
+        "history": history,
+        "latency_ms": latency_ms,
+        "starts": starts,
+        "targets": targets,
+        "idle_states": idle_states,
+    }
+
+
+def replay(events, encoder=hash_encode):
+    """Backwards-compatible two-value return: (history, latency_ms)."""
+    detailed = replay_detailed(events, encoder)
+    return detailed["history"], detailed["latency_ms"]
+
+
+def settle_lag_frames(history, starts, targets, tolerance=0.05):
+    """Frames after each event until state is within tolerance of its target."""
+    lags = []
+    for i, (start, target) in enumerate(zip(starts, targets)):
+        end = starts[i + 1] if i + 1 < len(starts) else len(history)
+        lag = None
+        for frame in range(start, end):
+            if max(abs(a - b) for a, b in zip(history[frame], target)) <= tolerance:
+                lag = frame - start + 1
+                break
+        lags.append(lag if lag is not None else end - start)
+    return lags
+
+
+def metrics(history, targets=None):
+    """Temporal control metrics.
+
+    Total variation and second differences are reported both in absolute
+    terms and per frame. A constant control trivially minimizes both, so they
+    must always be read next to a non-degeneracy measure such as range.
+    """
+    frames = len(history)
+    if frames == 0:
+        out = {
+            "frames": 0,
+            "variation": 0.0,
+            "variation_per_frame": 0.0,
+            "acceleration": 0.0,
+            "acceleration_per_frame": 0.0,
+            "range_mean": 0.0,
+        }
+        if targets is not None:
+            out["target_variation"] = 0.0
+            out["final_target_error"] = 0.0
+        return out
+
+    delta = [
+        [b - a for a, b in zip(x, y)]
+        for x, y in zip(history, history[1:])
+    ]
+    second = [
+        [b - a for a, b in zip(x, y)]
+        for x, y in zip(delta, delta[1:])
+    ]
+    variation = sum(abs(v) for row in delta for v in row)
+    acceleration = sum(abs(v) for row in second for v in row)
+    dims = len(history[0])
+    ranges = [max(col) - min(col) for col in zip(*history)]
+    out = {
+        "frames": frames,
+        "variation": variation,
+        "variation_per_frame": variation / max(1, frames - 1),
+        "acceleration": acceleration,
+        "acceleration_per_frame": acceleration / max(1, frames - 2),
+        "range_mean": sum(ranges) / dims,
+    }
+    if targets:
+        out["target_variation"] = sum(
+            abs(b - a)
+            for x, y in zip(targets, targets[1:])
+            for a, b in zip(x, y)
+        )
+        last = targets[-1]
+        out["final_target_error"] = sum(
+            abs(a - b) for a, b in zip(history[-1], last)
+        ) / len(last)
+    return out
+
+
+def is_degenerate(stream_metrics):
+    """True when control never leaves a constant (smoothness-null)."""
+    return stream_metrics["range_mean"] < 1e-12
+
 
 if __name__ == "__main__":
-    results=[]
-    for i,trace in enumerate(TRACES):
-        h,t=replay(trace)
-        assert h==replay(trace)[0]
-        assert h[:20]==replay(trace[:1])[0]
-        results.append({"trace":i,**metrics(h),"median_encode_ms":statistics.median(t)})
-    print(json.dumps(results,indent=2))
+    results = []
+    for stream in STREAMS:
+        detailed = replay_detailed(
+            stream["events"], idle_frames_after=stream.get("idle_frames_after", 0)
+        )
+        history = detailed["history"]
+        results.append(
+            {
+                "stream": stream["id"],
+                **metrics(history, detailed["targets"]),
+                "settle_lag_frames_median": statistics.median(
+                    settle_lag_frames(
+                        history, detailed["starts"], detailed["targets"]
+                    )
+                ),
+                "median_encode_ms": statistics.median(detailed["latency_ms"]),
+            }
+        )
+    print(json.dumps(results, indent=2))

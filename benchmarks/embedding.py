@@ -1,26 +1,48 @@
-"""Optional E02 baseline. Run from benchmarks: python embedding.py.
-Install sentence-transformers and numpy first. Model download required once.
+"""Optional frozen multilingual embedding baseline.
+
+Run from benchmarks: ``python embedding.py``.
+Install sentence-transformers and numpy first; the model must be cached
+offline (or network access must be available) once.
 Projection is random and fixed, not a learned semantic-to-motion mapping.
 """
-import json
-import numpy as np
-from sentence_transformers import SentenceTransformer
-from replay import TRACES, replay, metrics
+from __future__ import annotations
 
-def main():
-    model = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2", device="cpu")
-    dim = model.get_sentence_embedding_dimension()
-    rng = np.random.default_rng(42)
-    projection = rng.normal(size=(dim, 8))
-    projection /= np.linalg.norm(projection, axis=0)
-    def encode(prefix):
-        vector = model.encode(prefix, normalize_embeddings=True, show_progress_bar=False)
-        return np.tanh(vector @ projection * np.sqrt(dim)).tolist()
-    encode("warmup")
+import json
+import sys
+
+import numpy as np
+
+from encoders import EmbeddingEncoder
+from replay import metrics, replay
+from traces import STREAMS
+
+
+def main() -> int:
+    try:
+        encoder = EmbeddingEncoder()
+    except Exception as exc:  # optional dependency or missing model cache
+        print(
+            "Embedding baseline unavailable: "
+            f"{type(exc).__name__}: {exc}",
+            file=sys.stderr,
+        )
+        return 2
+
     results = []
-    for i, trace in enumerate(TRACES):
-        history, latency = replay(trace, encode)
-        results.append({"trace": i, **metrics(history), "median_encode_ms": float(np.median(latency)), "p95_encode_ms": float(np.percentile(latency, 95))})
+    for stream in STREAMS:
+        history, latency = replay(stream["events"], encoder.encode)
+        results.append(
+            {
+                "stream": stream["id"],
+                **metrics(history),
+                "median_encode_ms": float(np.median(latency)),
+                "p95_encode_ms": float(np.percentile(latency, 95)),
+                "samples": len(latency),
+            }
+        )
     print(json.dumps(results, indent=2))
+    return 0
+
+
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

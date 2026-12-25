@@ -1,0 +1,1232 @@
+{
+  "meta": {
+    "generated_at": "2026-12-25T15:50:43.394755+00:00",
+    "python": "3.13.12",
+    "system": "Darwin",
+    "machine": "arm64",
+    "cpu_count": 10,
+    "control_dim": 8,
+    "streams": 10,
+    "events": 35,
+    "probes": 13,
+    "encoders_requested": [
+      "hash",
+      "constant",
+      "embedding"
+    ],
+    "encoders_run": [
+      "constant",
+      "embedding",
+      "hash"
+    ],
+    "encoders_unavailable": {},
+    "note": "Hand-authored synthetic streams and probe pairs; no human ratings, no real agent traces, no trained mapping."
+  },
+  "encoders": {
+    "hash": {
+      "streams": [
+        {
+          "stream": "en_debug_recovery",
+          "lang": "en",
+          "split": "test",
+          "tags": [
+            "failure",
+            "recovery"
+          ],
+          "frames": 80,
+          "variation": 6.202992,
+          "variation_per_frame": 0.078519,
+          "acceleration": 1.921319,
+          "acceleration_per_frame": 0.024632,
+          "range_mean": 0.63857,
+          "target_variation": 4.512166,
+          "final_target_error": 0.002344,
+          "settle_lag_frames_median": 11.5,
+          "median_encode_ms": 0.029708,
+          "p95_encode_ms": 0.033371,
+          "samples": 4,
+          "degenerate": false,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "en_debug_recovery_paraphrase",
+          "lang": "en",
+          "split": "test",
+          "tags": [
+            "paraphrase",
+            "failure",
+            "recovery"
+          ],
+          "frames": 80,
+          "variation": 7.909924,
+          "variation_per_frame": 0.100126,
+          "acceleration": 2.385031,
+          "acceleration_per_frame": 0.030577,
+          "range_mean": 0.583576,
+          "target_variation": 5.371515,
+          "final_target_error": 0.003429,
+          "settle_lag_frames_median": 11.0,
+          "median_encode_ms": 0.024,
+          "p95_encode_ms": 0.037831,
+          "samples": 4,
+          "degenerate": false,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "en_quoted_error",
+          "lang": "en",
+          "split": "val",
+          "tags": [
+            "quoted_error",
+            "negation"
+          ],
+          "frames": 60,
+          "variation": 5.244495,
+          "variation_per_frame": 0.08889,
+          "acceleration": 1.419542,
+          "acceleration_per_frame": 0.024475,
+          "range_mean": 0.492786,
+          "target_variation": 2.663179,
+          "final_target_error": 0.002656,
+          "settle_lag_frames_median": 11,
+          "median_encode_ms": 0.030792,
+          "p95_encode_ms": 0.040842,
+          "samples": 3,
+          "degenerate": false,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "zh_debug_recovery",
+          "lang": "zh",
+          "split": "test",
+          "tags": [
+            "failure",
+            "recovery"
+          ],
+          "frames": 80,
+          "variation": 5.636142,
+          "variation_per_frame": 0.071344,
+          "acceleration": 1.606,
+          "acceleration_per_frame": 0.02059,
+          "range_mean": 0.587509,
+          "target_variation": 3.317451,
+          "final_target_error": 0.001371,
+          "settle_lag_frames_median": 10.5,
+          "median_encode_ms": 0.014646,
+          "p95_encode_ms": 0.019547,
+          "samples": 4,
+          "degenerate": false,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "en_negation_success",
+          "lang": "en",
+          "split": "train",
+          "tags": [
+            "negation",
+            "success"
+          ],
+          "frames": 80,
+          "variation": 6.642539,
+          "variation_per_frame": 0.084083,
+          "acceleration": 1.927328,
+          "acceleration_per_frame": 0.024709,
+          "range_mean": 0.634477,
+          "target_variation": 4.094247,
+          "final_target_error": 0.001226,
+          "settle_lag_frames_median": 12.0,
+          "median_encode_ms": 0.036146,
+          "p95_encode_ms": 0.053165,
+          "samples": 4,
+          "degenerate": false,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "en_repeated_failure",
+          "lang": "en",
+          "split": "train",
+          "tags": [
+            "failure",
+            "repeated_failure",
+            "recovery"
+          ],
+          "frames": 120,
+          "variation": 7.87419,
+          "variation_per_frame": 0.06617,
+          "acceleration": 2.448048,
+          "acceleration_per_frame": 0.020746,
+          "range_mean": 0.601207,
+          "target_variation": 5.760123,
+          "final_target_error": 0.001218,
+          "settle_lag_frames_median": 10.0,
+          "median_encode_ms": 0.052416,
+          "p95_encode_ms": 0.085666,
+          "samples": 6,
+          "degenerate": false,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "zh_negation_success",
+          "lang": "zh",
+          "split": "train",
+          "tags": [
+            "zh",
+            "negation",
+            "success"
+          ],
+          "frames": 60,
+          "variation": 5.204808,
+          "variation_per_frame": 0.088217,
+          "acceleration": 1.496401,
+          "acceleration_per_frame": 0.0258,
+          "range_mean": 0.557228,
+          "target_variation": 3.139383,
+          "final_target_error": 0.002113,
+          "settle_lag_frames_median": 14,
+          "median_encode_ms": 0.013209,
+          "p95_encode_ms": 0.017896,
+          "samples": 3,
+          "degenerate": false,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "zh_quoted_error",
+          "lang": "zh",
+          "split": "val",
+          "tags": [
+            "zh",
+            "quoted_error",
+            "negation"
+          ],
+          "frames": 40,
+          "variation": 4.362382,
+          "variation_per_frame": 0.111856,
+          "acceleration": 1.044487,
+          "acceleration_per_frame": 0.027486,
+          "range_mean": 0.541389,
+          "target_variation": 1.471982,
+          "final_target_error": 0.003589,
+          "settle_lag_frames_median": 12.5,
+          "median_encode_ms": 0.018542,
+          "p95_encode_ms": 0.022779,
+          "samples": 2,
+          "degenerate": false,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "en_missing_events",
+          "lang": "en",
+          "split": "val",
+          "tags": [
+            "missing_events",
+            "recovery"
+          ],
+          "frames": 80,
+          "variation": 6.516451,
+          "variation_per_frame": 0.082487,
+          "acceleration": 2.023991,
+          "acceleration_per_frame": 0.025949,
+          "range_mean": 0.626641,
+          "target_variation": 4.763967,
+          "final_target_error": 0.002835,
+          "settle_lag_frames_median": 12.5,
+          "median_encode_ms": 0.0385,
+          "p95_encode_ms": 0.055444,
+          "samples": 4,
+          "degenerate": false,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "en_idle_hold",
+          "lang": "en",
+          "split": "test",
+          "tags": [
+            "idle"
+          ],
+          "frames": 80,
+          "variation": 3.57386,
+          "variation_per_frame": 0.045239,
+          "acceleration": 0.643295,
+          "acceleration_per_frame": 0.008247,
+          "range_mean": 0.446733,
+          "target_variation": 0,
+          "final_target_error": 0.0,
+          "settle_lag_frames_median": 14,
+          "median_encode_ms": 0.017792,
+          "p95_encode_ms": 0.017792,
+          "samples": 1,
+          "degenerate": false,
+          "idle_frames": 60,
+          "idle_tail_drift": 0.0,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        }
+      ],
+      "latency_pooled": {
+        "n": 35,
+        "p50_ms": 0.022041,
+        "p95_ms": 0.063883,
+        "max_ms": 0.09025,
+        "mean_ms": 0.028158
+      },
+      "probes": [
+        {
+          "id": "identity_en",
+          "category": "identity",
+          "expect": "similar",
+          "cosine": 1.0
+        },
+        {
+          "id": "identity_zh",
+          "category": "identity",
+          "expect": "similar",
+          "cosine": 1.0
+        },
+        {
+          "id": "paraphrase_en",
+          "category": "paraphrase_en",
+          "expect": "similar",
+          "cosine": 0.480397
+        },
+        {
+          "id": "paraphrase_zh",
+          "category": "paraphrase_zh",
+          "expect": "similar",
+          "cosine": 0.934115
+        },
+        {
+          "id": "crosslingual_failure",
+          "category": "crosslingual",
+          "expect": "similar",
+          "cosine": -0.455894
+        },
+        {
+          "id": "crosslingual_success",
+          "category": "crosslingual",
+          "expect": "similar",
+          "cosine": -0.23637
+        },
+        {
+          "id": "repeated_failure",
+          "category": "repeated_failure",
+          "expect": "similar",
+          "cosine": 0.14247
+        },
+        {
+          "id": "negation_en_success",
+          "category": "negation",
+          "expect": "similar",
+          "cosine": 0.695288
+        },
+        {
+          "id": "negation_zh_success",
+          "category": "negation",
+          "expect": "similar",
+          "cosine": 0.447708
+        },
+        {
+          "id": "antonym_en",
+          "category": "antonym",
+          "expect": "different",
+          "cosine": 0.630579
+        },
+        {
+          "id": "antonym_zh",
+          "category": "antonym",
+          "expect": "different",
+          "cosine": 0.437583
+        },
+        {
+          "id": "quoted_error_en",
+          "category": "quoted_error",
+          "expect": "different",
+          "cosine": 0.782754
+        },
+        {
+          "id": "quoted_error_zh",
+          "category": "quoted_error",
+          "expect": "different",
+          "cosine": 0.808306
+        }
+      ],
+      "probe_category_means": {
+        "identity": 1.0,
+        "paraphrase_en": 0.480397,
+        "paraphrase_zh": 0.934115,
+        "crosslingual": -0.346132,
+        "repeated_failure": 0.14247,
+        "negation": 0.571498,
+        "antonym": 0.534081,
+        "quoted_error": 0.79553
+      },
+      "probe_expect_similar_mean": 0.445302,
+      "probe_expect_different_mean": 0.664805,
+      "non_degeneracy": {
+        "streams_total": 10,
+        "streams_with_range": 10,
+        "mean_range": 0.571011,
+        "degenerate": false
+      },
+      "checks": {
+        "prefix_only": true,
+        "deterministic": true,
+        "truncation_invariant": true,
+        "valid_bounds": true
+      },
+      "checks_passed": true
+    },
+    "constant": {
+      "streams": [
+        {
+          "stream": "en_debug_recovery",
+          "lang": "en",
+          "split": "test",
+          "tags": [
+            "failure",
+            "recovery"
+          ],
+          "frames": 80,
+          "variation": 0.0,
+          "variation_per_frame": 0.0,
+          "acceleration": 0.0,
+          "acceleration_per_frame": 0.0,
+          "range_mean": 0.0,
+          "target_variation": 0.0,
+          "final_target_error": 0.0,
+          "settle_lag_frames_median": 1.0,
+          "median_encode_ms": 0.000333,
+          "p95_encode_ms": 0.001367,
+          "samples": 4,
+          "degenerate": true,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "en_debug_recovery_paraphrase",
+          "lang": "en",
+          "split": "test",
+          "tags": [
+            "paraphrase",
+            "failure",
+            "recovery"
+          ],
+          "frames": 80,
+          "variation": 0.0,
+          "variation_per_frame": 0.0,
+          "acceleration": 0.0,
+          "acceleration_per_frame": 0.0,
+          "range_mean": 0.0,
+          "target_variation": 0.0,
+          "final_target_error": 0.0,
+          "settle_lag_frames_median": 1.0,
+          "median_encode_ms": 0.00025,
+          "p95_encode_ms": 0.00025,
+          "samples": 4,
+          "degenerate": true,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "en_quoted_error",
+          "lang": "en",
+          "split": "val",
+          "tags": [
+            "quoted_error",
+            "negation"
+          ],
+          "frames": 60,
+          "variation": 0.0,
+          "variation_per_frame": 0.0,
+          "acceleration": 0.0,
+          "acceleration_per_frame": 0.0,
+          "range_mean": 0.0,
+          "target_variation": 0.0,
+          "final_target_error": 0.0,
+          "settle_lag_frames_median": 1,
+          "median_encode_ms": 0.00025,
+          "p95_encode_ms": 0.00025,
+          "samples": 3,
+          "degenerate": true,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "zh_debug_recovery",
+          "lang": "zh",
+          "split": "test",
+          "tags": [
+            "failure",
+            "recovery"
+          ],
+          "frames": 80,
+          "variation": 0.0,
+          "variation_per_frame": 0.0,
+          "acceleration": 0.0,
+          "acceleration_per_frame": 0.0,
+          "range_mean": 0.0,
+          "target_variation": 0.0,
+          "final_target_error": 0.0,
+          "settle_lag_frames_median": 1.0,
+          "median_encode_ms": 0.00025,
+          "p95_encode_ms": 0.00025,
+          "samples": 4,
+          "degenerate": true,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "en_negation_success",
+          "lang": "en",
+          "split": "train",
+          "tags": [
+            "negation",
+            "success"
+          ],
+          "frames": 80,
+          "variation": 0.0,
+          "variation_per_frame": 0.0,
+          "acceleration": 0.0,
+          "acceleration_per_frame": 0.0,
+          "range_mean": 0.0,
+          "target_variation": 0.0,
+          "final_target_error": 0.0,
+          "settle_lag_frames_median": 1.0,
+          "median_encode_ms": 0.000208,
+          "p95_encode_ms": 0.000209,
+          "samples": 4,
+          "degenerate": true,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "en_repeated_failure",
+          "lang": "en",
+          "split": "train",
+          "tags": [
+            "failure",
+            "repeated_failure",
+            "recovery"
+          ],
+          "frames": 120,
+          "variation": 0.0,
+          "variation_per_frame": 0.0,
+          "acceleration": 0.0,
+          "acceleration_per_frame": 0.0,
+          "range_mean": 0.0,
+          "target_variation": 0.0,
+          "final_target_error": 0.0,
+          "settle_lag_frames_median": 1.0,
+          "median_encode_ms": 0.000209,
+          "p95_encode_ms": 0.00025,
+          "samples": 6,
+          "degenerate": true,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "zh_negation_success",
+          "lang": "zh",
+          "split": "train",
+          "tags": [
+            "zh",
+            "negation",
+            "success"
+          ],
+          "frames": 60,
+          "variation": 0.0,
+          "variation_per_frame": 0.0,
+          "acceleration": 0.0,
+          "acceleration_per_frame": 0.0,
+          "range_mean": 0.0,
+          "target_variation": 0.0,
+          "final_target_error": 0.0,
+          "settle_lag_frames_median": 1,
+          "median_encode_ms": 0.000291,
+          "p95_encode_ms": 0.000292,
+          "samples": 3,
+          "degenerate": true,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "zh_quoted_error",
+          "lang": "zh",
+          "split": "val",
+          "tags": [
+            "zh",
+            "quoted_error",
+            "negation"
+          ],
+          "frames": 40,
+          "variation": 0.0,
+          "variation_per_frame": 0.0,
+          "acceleration": 0.0,
+          "acceleration_per_frame": 0.0,
+          "range_mean": 0.0,
+          "target_variation": 0.0,
+          "final_target_error": 0.0,
+          "settle_lag_frames_median": 1.0,
+          "median_encode_ms": 0.000271,
+          "p95_encode_ms": 0.000289,
+          "samples": 2,
+          "degenerate": true,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "en_missing_events",
+          "lang": "en",
+          "split": "val",
+          "tags": [
+            "missing_events",
+            "recovery"
+          ],
+          "frames": 80,
+          "variation": 0.0,
+          "variation_per_frame": 0.0,
+          "acceleration": 0.0,
+          "acceleration_per_frame": 0.0,
+          "range_mean": 0.0,
+          "target_variation": 0.0,
+          "final_target_error": 0.0,
+          "settle_lag_frames_median": 1.0,
+          "median_encode_ms": 0.000229,
+          "p95_encode_ms": 0.000286,
+          "samples": 4,
+          "degenerate": true,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "en_idle_hold",
+          "lang": "en",
+          "split": "test",
+          "tags": [
+            "idle"
+          ],
+          "frames": 80,
+          "variation": 0.0,
+          "variation_per_frame": 0.0,
+          "acceleration": 0.0,
+          "acceleration_per_frame": 0.0,
+          "range_mean": 0.0,
+          "target_variation": 0,
+          "final_target_error": 0.0,
+          "settle_lag_frames_median": 1,
+          "median_encode_ms": 0.00025,
+          "p95_encode_ms": 0.00025,
+          "samples": 1,
+          "degenerate": true,
+          "idle_frames": 60,
+          "idle_tail_drift": 0.0,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        }
+      ],
+      "latency_pooled": {
+        "n": 35,
+        "p50_ms": 0.000167,
+        "p95_ms": 0.000221,
+        "max_ms": 0.00025,
+        "mean_ms": 0.000184
+      },
+      "probes": [
+        {
+          "id": "identity_en",
+          "category": "identity",
+          "expect": "similar",
+          "cosine": null
+        },
+        {
+          "id": "identity_zh",
+          "category": "identity",
+          "expect": "similar",
+          "cosine": null
+        },
+        {
+          "id": "paraphrase_en",
+          "category": "paraphrase_en",
+          "expect": "similar",
+          "cosine": null
+        },
+        {
+          "id": "paraphrase_zh",
+          "category": "paraphrase_zh",
+          "expect": "similar",
+          "cosine": null
+        },
+        {
+          "id": "crosslingual_failure",
+          "category": "crosslingual",
+          "expect": "similar",
+          "cosine": null
+        },
+        {
+          "id": "crosslingual_success",
+          "category": "crosslingual",
+          "expect": "similar",
+          "cosine": null
+        },
+        {
+          "id": "repeated_failure",
+          "category": "repeated_failure",
+          "expect": "similar",
+          "cosine": null
+        },
+        {
+          "id": "negation_en_success",
+          "category": "negation",
+          "expect": "similar",
+          "cosine": null
+        },
+        {
+          "id": "negation_zh_success",
+          "category": "negation",
+          "expect": "similar",
+          "cosine": null
+        },
+        {
+          "id": "antonym_en",
+          "category": "antonym",
+          "expect": "different",
+          "cosine": null
+        },
+        {
+          "id": "antonym_zh",
+          "category": "antonym",
+          "expect": "different",
+          "cosine": null
+        },
+        {
+          "id": "quoted_error_en",
+          "category": "quoted_error",
+          "expect": "different",
+          "cosine": null
+        },
+        {
+          "id": "quoted_error_zh",
+          "category": "quoted_error",
+          "expect": "different",
+          "cosine": null
+        }
+      ],
+      "probe_category_means": {
+        "identity": null,
+        "paraphrase_en": null,
+        "paraphrase_zh": null,
+        "crosslingual": null,
+        "repeated_failure": null,
+        "negation": null,
+        "antonym": null,
+        "quoted_error": null
+      },
+      "probe_expect_similar_mean": null,
+      "probe_expect_different_mean": null,
+      "non_degeneracy": {
+        "streams_total": 10,
+        "streams_with_range": 0,
+        "mean_range": 0.0,
+        "degenerate": true
+      },
+      "checks": {
+        "prefix_only": true,
+        "deterministic": true,
+        "truncation_invariant": true,
+        "valid_bounds": true
+      },
+      "checks_passed": true
+    },
+    "embedding": {
+      "streams": [
+        {
+          "stream": "en_debug_recovery",
+          "lang": "en",
+          "split": "test",
+          "tags": [
+            "failure",
+            "recovery"
+          ],
+          "frames": 80,
+          "variation": 9.05786,
+          "variation_per_frame": 0.114656,
+          "acceleration": 2.47565,
+          "acceleration_per_frame": 0.031739,
+          "range_mean": 0.719052,
+          "target_variation": 4.726926,
+          "final_target_error": 0.002899,
+          "settle_lag_frames_median": 13.0,
+          "median_encode_ms": 12.152479,
+          "p95_encode_ms": 22.119756,
+          "samples": 4,
+          "degenerate": false,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "en_debug_recovery_paraphrase",
+          "lang": "en",
+          "split": "test",
+          "tags": [
+            "paraphrase",
+            "failure",
+            "recovery"
+          ],
+          "frames": 80,
+          "variation": 10.204325,
+          "variation_per_frame": 0.129169,
+          "acceleration": 2.813614,
+          "acceleration_per_frame": 0.036072,
+          "range_mean": 0.848839,
+          "target_variation": 5.470179,
+          "final_target_error": 0.001433,
+          "settle_lag_frames_median": 14.0,
+          "median_encode_ms": 12.208375,
+          "p95_encode_ms": 12.737179,
+          "samples": 4,
+          "degenerate": false,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "en_quoted_error",
+          "lang": "en",
+          "split": "val",
+          "tags": [
+            "quoted_error",
+            "negation"
+          ],
+          "frames": 60,
+          "variation": 8.703548,
+          "variation_per_frame": 0.147518,
+          "acceleration": 2.462089,
+          "acceleration_per_frame": 0.04245,
+          "range_mean": 0.796614,
+          "target_variation": 5.017878,
+          "final_target_error": 0.003121,
+          "settle_lag_frames_median": 15,
+          "median_encode_ms": 13.177667,
+          "p95_encode_ms": 14.747079,
+          "samples": 3,
+          "degenerate": false,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "zh_debug_recovery",
+          "lang": "zh",
+          "split": "test",
+          "tags": [
+            "failure",
+            "recovery"
+          ],
+          "frames": 80,
+          "variation": 8.358845,
+          "variation_per_frame": 0.105808,
+          "acceleration": 2.394459,
+          "acceleration_per_frame": 0.030698,
+          "range_mean": 0.765673,
+          "target_variation": 4.982762,
+          "final_target_error": 0.00303,
+          "settle_lag_frames_median": 12.5,
+          "median_encode_ms": 11.933292,
+          "p95_encode_ms": 12.300806,
+          "samples": 4,
+          "degenerate": false,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "en_negation_success",
+          "lang": "en",
+          "split": "train",
+          "tags": [
+            "negation",
+            "success"
+          ],
+          "frames": 80,
+          "variation": 12.065115,
+          "variation_per_frame": 0.152723,
+          "acceleration": 3.683772,
+          "acceleration_per_frame": 0.047228,
+          "range_mean": 0.819343,
+          "target_variation": 8.434016,
+          "final_target_error": 0.00805,
+          "settle_lag_frames_median": 14.5,
+          "median_encode_ms": 12.703874,
+          "p95_encode_ms": 13.940387,
+          "samples": 4,
+          "degenerate": false,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "en_repeated_failure",
+          "lang": "en",
+          "split": "train",
+          "tags": [
+            "failure",
+            "repeated_failure",
+            "recovery"
+          ],
+          "frames": 120,
+          "variation": 9.080923,
+          "variation_per_frame": 0.07631,
+          "acceleration": 2.532801,
+          "acceleration_per_frame": 0.021464,
+          "range_mean": 0.774326,
+          "target_variation": 5.009753,
+          "final_target_error": 0.001318,
+          "settle_lag_frames_median": 9.5,
+          "median_encode_ms": 11.681979,
+          "p95_encode_ms": 13.461469,
+          "samples": 6,
+          "degenerate": false,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "zh_negation_success",
+          "lang": "zh",
+          "split": "train",
+          "tags": [
+            "zh",
+            "negation",
+            "success"
+          ],
+          "frames": 60,
+          "variation": 6.658848,
+          "variation_per_frame": 0.112862,
+          "acceleration": 1.700592,
+          "acceleration_per_frame": 0.029321,
+          "range_mean": 0.652791,
+          "target_variation": 2.828836,
+          "final_target_error": 0.003628,
+          "settle_lag_frames_median": 13,
+          "median_encode_ms": 11.90275,
+          "p95_encode_ms": 15.435025,
+          "samples": 3,
+          "degenerate": false,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "zh_quoted_error",
+          "lang": "zh",
+          "split": "val",
+          "tags": [
+            "zh",
+            "quoted_error",
+            "negation"
+          ],
+          "frames": 40,
+          "variation": 5.921742,
+          "variation_per_frame": 0.15184,
+          "acceleration": 1.270202,
+          "acceleration_per_frame": 0.033426,
+          "range_mean": 0.703288,
+          "target_variation": 1.160143,
+          "final_target_error": 0.002777,
+          "settle_lag_frames_median": 13.5,
+          "median_encode_ms": 13.88102,
+          "p95_encode_ms": 14.812989,
+          "samples": 2,
+          "degenerate": false,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "en_missing_events",
+          "lang": "en",
+          "split": "val",
+          "tags": [
+            "missing_events",
+            "recovery"
+          ],
+          "frames": 80,
+          "variation": 7.737925,
+          "variation_per_frame": 0.097948,
+          "acceleration": 2.158528,
+          "acceleration_per_frame": 0.027673,
+          "range_mean": 0.735043,
+          "target_variation": 4.291757,
+          "final_target_error": 0.001577,
+          "settle_lag_frames_median": 13.5,
+          "median_encode_ms": 12.695459,
+          "p95_encode_ms": 13.627327,
+          "samples": 4,
+          "degenerate": false,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        },
+        {
+          "stream": "en_idle_hold",
+          "lang": "en",
+          "split": "test",
+          "tags": [
+            "idle"
+          ],
+          "frames": 80,
+          "variation": 4.182487,
+          "variation_per_frame": 0.052943,
+          "acceleration": 0.752848,
+          "acceleration_per_frame": 0.009652,
+          "range_mean": 0.522811,
+          "target_variation": 0,
+          "final_target_error": 0.0,
+          "settle_lag_frames_median": 15,
+          "median_encode_ms": 13.310166,
+          "p95_encode_ms": 13.310166,
+          "samples": 1,
+          "degenerate": false,
+          "idle_frames": 60,
+          "idle_tail_drift": 0.0,
+          "checks": {
+            "prefix_only": true,
+            "deterministic": true,
+            "truncation_invariant": true,
+            "valid_bounds": true
+          }
+        }
+      ],
+      "latency_pooled": {
+        "n": 35,
+        "p50_ms": 12.009,
+        "p95_ms": 18.025537,
+        "max_ms": 45.753083,
+        "mean_ms": 13.612923
+      },
+      "probes": [
+        {
+          "id": "identity_en",
+          "category": "identity",
+          "expect": "similar",
+          "cosine": 1.0
+        },
+        {
+          "id": "identity_zh",
+          "category": "identity",
+          "expect": "similar",
+          "cosine": 1.0
+        },
+        {
+          "id": "paraphrase_en",
+          "category": "paraphrase_en",
+          "expect": "similar",
+          "cosine": 0.67559
+        },
+        {
+          "id": "paraphrase_zh",
+          "category": "paraphrase_zh",
+          "expect": "similar",
+          "cosine": 0.955813
+        },
+        {
+          "id": "crosslingual_failure",
+          "category": "crosslingual",
+          "expect": "similar",
+          "cosine": 0.669582
+        },
+        {
+          "id": "crosslingual_success",
+          "category": "crosslingual",
+          "expect": "similar",
+          "cosine": 0.569618
+        },
+        {
+          "id": "repeated_failure",
+          "category": "repeated_failure",
+          "expect": "similar",
+          "cosine": 0.574587
+        },
+        {
+          "id": "negation_en_success",
+          "category": "negation",
+          "expect": "similar",
+          "cosine": 0.678195
+        },
+        {
+          "id": "negation_zh_success",
+          "category": "negation",
+          "expect": "similar",
+          "cosine": 0.888061
+        },
+        {
+          "id": "antonym_en",
+          "category": "antonym",
+          "expect": "different",
+          "cosine": 0.415112
+        },
+        {
+          "id": "antonym_zh",
+          "category": "antonym",
+          "expect": "different",
+          "cosine": 0.475968
+        },
+        {
+          "id": "quoted_error_en",
+          "category": "quoted_error",
+          "expect": "different",
+          "cosine": 0.798
+        },
+        {
+          "id": "quoted_error_zh",
+          "category": "quoted_error",
+          "expect": "different",
+          "cosine": 0.867132
+        }
+      ],
+      "probe_category_means": {
+        "identity": 1.0,
+        "paraphrase_en": 0.67559,
+        "paraphrase_zh": 0.955813,
+        "crosslingual": 0.6196,
+        "repeated_failure": 0.574587,
+        "negation": 0.783128,
+        "antonym": 0.44554,
+        "quoted_error": 0.832566
+      },
+      "probe_expect_similar_mean": 0.779049,
+      "probe_expect_different_mean": 0.639053,
+      "non_degeneracy": {
+        "streams_total": 10,
+        "streams_with_range": 10,
+        "mean_range": 0.733778,
+        "degenerate": false
+      },
+      "checks": {
+        "prefix_only": true,
+        "deterministic": true,
+        "truncation_invariant": true,
+        "valid_bounds": true
+      },
+      "checks_passed": true
+    }
+  },
+  "checks_passed": true,
+  "failed_checks": []
+}
