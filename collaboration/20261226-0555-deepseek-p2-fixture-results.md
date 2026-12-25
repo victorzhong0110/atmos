@@ -64,7 +64,7 @@ python3 -m unittest discover -s tests -p 'test_p2_fixture.py' -v
 - 8/8 tests pass: schema/validator, provenance flags, explicit 8-float
   targets, split isolation (group/repository/conversation), paraphrase
   variants differ in text/timestamps but share targets, same-frame pair
-  present, P1 disjointness, and 14 corruption cases rejected.
+  present, P1 disjointness, and 15 corruption cases rejected.
 
 ## Self-review fixes before push
 
