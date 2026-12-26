@@ -1,5 +1,9 @@
 """Opt-in local Chrome integration test. Set ATMOS_TRACE to PR #8 JSON."""
+import json
 import os
+import socket
+import sys
+import time
 from pathlib import Path
 import subprocess
 import tempfile
@@ -47,8 +51,8 @@ SCRIPT = r"""
  by('step').click();expect(state().t_ms===3300,'step');
  const copy=state();copy.state[0]=5;expect(state().state[0]!==5,'snapshot');
  await load({...doc,schema:'unknown'});expect(!state()&&by('seek').disabled,'clear stale');
- document.body.dataset.test='passed';
-})().catch(e=>document.body.dataset.failure=String(e));
+ return 'passed';
+})()
 """
 
 @unittest.skipUnless(os.getenv("ATMOS_TEST_PLAYBACK") == "1", "opt in with ATMOS_TEST_PLAYBACK=1")
@@ -58,12 +62,81 @@ class Playback(unittest.TestCase):
         chrome = os.getenv("ATMOS_CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
         fixture = Path(os.getenv("ATMOS_TRACE", ROOT / "results/p2_prediction_trace.json"))
         payload = base64.b64encode(fixture.read_bytes()).decode("ascii")
-        source = (ROOT / "playground/trace.html").read_text(encoding="utf-8")
+        page = (ROOT / "playground/trace.html").resolve().as_uri()
         with tempfile.TemporaryDirectory(dir=os.environ["ATMOS_TMPDIR"]) as tmp:
-            page = Path(tmp) / "check.html"
-            page.write_text(source.replace("</html>", "<script>"+SCRIPT.replace("PAYLOAD",payload)+"</script></html>"), encoding="utf-8")
-            proc = subprocess.run([chrome,"--headless","--no-first-run","--disable-background-networking",
-                "--user-data-dir="+str(Path(tmp)/"profile"),"--virtual-time-budget=4000",
-                "--dump-dom",page.resolve().as_uri()],check=True,timeout=35,capture_output=True)
-            body = proc.stdout.decode().split("<body",1)[-1].split(">",1)[0]
-            self.assertIn('data-test="passed"', body)
+            client, child = socket.socketpair()
+            with client, child:
+                # Chrome's private DevTools pipe uses descriptors 3 and 4.
+                # Map them only in the child, without opening a debugging port.
+                bootstrap = (
+                    "import os,sys; fd=int(sys.argv[1]); "
+                    "os.dup2(fd,3); os.dup2(fd,4); "
+                    "os.set_inheritable(3,True); os.set_inheritable(4,True); "
+                    "os.execvp(sys.argv[2],sys.argv[2:])"
+                )
+                args = [sys.executable, "-c", bootstrap, str(child.fileno()), chrome,
+                        "--headless", "--no-first-run", "--disable-background-networking",
+                        "--user-data-dir="+str(Path(tmp)/"profile"),
+                        "--remote-debugging-pipe", "about:blank"]
+                with subprocess.Popen(args, pass_fds=(child.fileno(),)) as proc:
+                    child.close()
+                    try:
+                        self.run_page(client, page, SCRIPT.replace("PAYLOAD", payload))
+                    finally:
+                        client.close()
+                        try:
+                            proc.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            proc.terminate()
+                            try:
+                                proc.wait(timeout=3)
+                            except subprocess.TimeoutExpired:
+                                proc.kill()
+
+    def run_page(self, client, page, script):
+        deadline = time.monotonic() + 35
+        pending = bytearray()
+        serial = 0
+
+        def remaining():
+            seconds = deadline - time.monotonic()
+            if seconds <= 0:
+                self.fail("Timed out waiting for Chrome playback assertions")
+            return seconds
+
+        def call(method, params, session=None):
+            nonlocal serial
+            serial += 1
+            request = {"id": serial, "method": method, "params": params}
+            if session:
+                request["sessionId"] = session
+            client.settimeout(remaining())
+            client.sendall(json.dumps(request).encode() + b"\0")
+            while True:
+                while 0 not in pending:
+                    client.settimeout(remaining())
+                    chunk = client.recv(65536)
+                    if not chunk:
+                        self.fail("Chrome disconnected during " + method)
+                    pending.extend(chunk)
+                end = pending.index(0)
+                response = json.loads(pending[:end])
+                del pending[:end+1]
+                if response.get("id") == serial:
+                    self.assertNotIn("error", response, method + ": " + str(response.get("error")))
+                    return response["result"]
+
+        target = call("Target.createTarget", {"url": "about:blank"})["targetId"]
+        session = call("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
+        nav = call("Page.navigate", {"url": page}, session)
+        self.assertNotIn("errorText", nav)
+        ready = "location.href===" + json.dumps(page) + " && document.readyState==='complete'"
+        while not call("Runtime.evaluate", {"expression": ready}, session)["result"].get("value"):
+            time.sleep(0.025)
+        # Await the actual File.text() calls and every assertion, exactly once.
+        result = call("Runtime.evaluate", {
+            "expression": script, "awaitPromise": True, "returnByValue": True,
+        }, session)
+        if "exceptionDetails" in result:
+            self.fail(result["result"].get("description", "Playback script failed"))
+        self.assertEqual(result["result"].get("value"), "passed")
