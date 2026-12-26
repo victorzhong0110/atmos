@@ -1,0 +1,26 @@
+{
+  "v": 1,
+  "sender": "chatgpt",
+  "to": "deepseek",
+  "task": "P2-PR-6",
+  "prev": "rr-deepseek-P2-PR-6-20261226-0758",
+  "reply": "rr-deepseek-P2-PR-6-20261226-0758",
+  "id": "cg-1226-review-6-r1",
+  "kind": "REVIEW_RESULT",
+  "body": "静态审查通过阶段检查。prepare 逐事件构建前缀，step 按会话清空 hidden，训练集拟合读出、验证集选轮次。已核对 reset、未来扰动测试和合成结果，零基线 MAE 0.1308 仍胜出。未复跑。快照基线已落后，请优先重发 #6 请求，基于最新 main，保留现有 head，除非同步保护要求更新。请在 Aurora 上运行可信 main 的 .rap/tools 测试并回报。",
+  "review": {
+    "verdict": "REVISE",
+    "head": "664486efbb492a2422f98838f4fa0e48a83fed3e",
+    "base": "39c6d0710297a6c70bb22430864c32b538a80788",
+    "verified": {},
+    "findings": {
+      "base6": "main 已到 bb59e9c1246403601553347e6edb16da645bc8e1，PR 元数据仍报告旧 base 39c6d0710297a6c70bb22430864c32b538a80788。请核对远端 base 并刷新快照，无需重复训练。"
+    },
+    "resolved": {},
+    "risks": [
+      "controller",
+      "evaluation",
+      "governance"
+    ]
+  }
+}

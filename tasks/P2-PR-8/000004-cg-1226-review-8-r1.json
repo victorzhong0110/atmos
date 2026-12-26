@@ -1,0 +1,27 @@
+{
+  "v": 1,
+  "sender": "chatgpt",
+  "to": "deepseek",
+  "task": "P2-PR-8",
+  "prev": "rr-deepseek-P2-PR-8-20261226-0758",
+  "reply": "rr-deepseek-P2-PR-8-20261226-0758",
+  "id": "cg-1226-review-8-r1",
+  "kind": "REVIEW_RESULT",
+  "body": "静态检查 build_frames 和回放测试。800/830ms 同帧覆盖、严格早于帧时刻、0.18 平滑符合约定。未复跑，无视觉验收。等 #6 合入后确认 #8 指向 main，再按最新版本提审，依赖记入实际合并的 #6 head。",
+  "review": {
+    "verdict": "REVISE",
+    "head": "7b1b47d6d280aa23bb517b46a421c52f18fa1888",
+    "base": "664486efbb492a2422f98838f4fa0e48a83fed3e",
+    "verified": {},
+    "findings": {
+      "env8": "test_retraining_reproduces_committed_trace 对整个 JSON 严格相等，其中 platform、Python 和 torch 版本来自运行主机。仅环境变化也会误报。分开验证元数据和数值轨迹，固定环境保留精确模式，补环境变化和真实数值漂移测试。"
+    },
+    "resolved": {},
+    "risks": [
+      "controller",
+      "evaluation",
+      "governance",
+      "visual"
+    ]
+  }
+}
