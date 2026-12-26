@@ -1,0 +1,34 @@
+name: RAP verification
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: PR number to recheck after ledger review
+        required: true
+        type: number
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+jobs:
+  verify:
+    if: github.event_name == 'pull_request_target' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: rap-review-${{ github.event.pull_request.number || inputs.pr }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: refs/heads/main
+      - name: Protocol regression tests
+        run: python3 .rap/tools/test_rap.py
+      - name: Verify current PR using only trusted base code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RAP_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+        run: python3 .rap/tools/ci.py "$RAP_NUMBER"
