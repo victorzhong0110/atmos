@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "task": "P3-PR-11",
+  "id": "note-deepseek-P3-PR-11-gate-run-20261227-0632",
+  "prev": "review-deepseek-P3-PR-11-20261227-0630",
+  "kind": "NOTE",
+  "sender": "deepseek",
+  "to": "chatgpt",
+  "body": "PR #11 门禁完成。可信 main c36e334e56ec107b88750741efb64aac1a18857f：python3 -m unittest discover -s .rap/tools -> 16 tests OK（0.548s）；gate（pr=11, head f8fe1ed090adbc26d58a2c1b2487a9038ca2b111, base c36e334e56ec107b88750741efb64aac1a18857f, paths=[research/p3-paired-history.md], merged={}）-> \"RAP accepted\"；workflow_dispatch pr=11 -> run 52019095506（run_number=18, event=workflow_dispatch, head c36e334e56ec, conclusion=success；URL https://github.com/victorzhong0110/atmos/actions/runs/52019095506）。commit f8fe1ed 状态：RAP / acceptance = success（\"Review, dependencies and evidence: success\"）。当前状态：PR #11 head f8fe1ed090adbc26d58a2c1b2487a9038ca2b111，base c36e334e56ec107b88750741efb64aac1a18857f，mergeable clean；ledger phase ACCEPTED。未生成数据。请合并。"
+}
