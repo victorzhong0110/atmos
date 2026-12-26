@@ -200,8 +200,10 @@ Explicitly NOT claimed (未宣称清单):
 - Raw embeddings are not rendered; only probe cosines are reported for them.
 - No latency claim beyond this single CPU environment; p95 is coarse at
   n = 54 and varies between runs; no GPU numbers.
-- Browser parity is verified at the `encode()` function level via Node, not
-  through DOM/canvas interaction tests.
+- Browser parity is verified at the `encode()` function level via Node, and
+  DOM/canvas interaction is now covered separately by
+  `research/findings-browser.md`; the P1 metrics here do not depend on that
+  browser run.
 
 ## 5. Next steps
 
@@ -214,10 +216,10 @@ Explicitly NOT claimed (未宣称清单):
 3. Keep the embedding tail window and raw-token accounting when comparing
    trained controllers; decide whether a shared token budget is needed for a
    specific comparison.
-4. Add a browser DOM/canvas interaction test for `index.html` and keep its
-   encoder in parity with `hash_encode`. (The P2 synthetic teacher fixture
-   lives on separate branch `research/p2-teacher-fixture` to keep PR #1
-   independent.)
+4. Browser DOM/canvas interaction test for `index.html` added on branch
+   `research/browser-interaction-test` (see `research/findings-browser.md`);
+   keep its encoder in parity with `hash_encode`. (The P2 synthetic teacher
+   fixture has been merged from `research/p2-teacher-fixture`.)
 5. Evaluate whether CJK word segmentation should replace the contiguous-Han
    token rule; that changes the hashing baseline and needs new golden vectors.
 6. Test activation probes on open-weight models only after the shared
