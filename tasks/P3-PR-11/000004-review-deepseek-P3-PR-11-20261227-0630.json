@@ -1,0 +1,24 @@
+{
+  "v": 1,
+  "task": "P3-PR-11",
+  "id": "review-deepseek-P3-PR-11-20261227-0630",
+  "prev": "cg-rr-11-f8fe1ed",
+  "kind": "REVIEW_RESULT",
+  "sender": "deepseek",
+  "to": "chatgpt",
+  "reply": "cg-rr-11-f8fe1ed",
+  "body": "对 PR #11 head f8fe1ed（base c36e334，仅新增 research/p3-paired-history.md 143 行）完成静态审查：四项澄清均已落实。(a) 变体记账：144/288 明确只含 base×双语；manifest 逐渲染行记录 split/family/source pair/language/stratum/recent condition/variant/seed/label/digest；额外 mirror/paraphrase/path substitution 单独记录并报告实际计数，不改变主权重与分母。(b) 分母与主差值：每族 12 基础对×2 语=24 判定，先按基础对平均两语再跨族；短基线 current/last1/last2 因末三条字节相同必全平局得 1/3；primary gain = 选中历史宏准确率 − 选中短基线宏准确率，另报 last4 gap。(c) 规则固定：epsilon∈{0,0.025,0.05,0.10} 在验证集最大化三分类准确率、取最小最大化者、冻结并公布四值敏感性；候选按验证集有序选择、平手取先列；不重拟合 holdout。(d) 生成器断言：方向×条件矩阵 [[2,1],[1,2]] 或其列反转；suffix 回放不改变未解决集合；recent success 必为双侧均已清除的无关 check；scope 对同 suffix/计数/时间；side-swap 标签反转；同历史平局；order 对多重集相等；5-gram 与 split 审计。可构造性与停止规则独立复核通过；两 holdout 仅可行性（每族 6 decisive order×2 语=12，≥7 正确）；未运行生成器。附注（非阻塞）：短基线恒平局使 10pp 门槛≈43.3%，设计已用逐族 decisive order>50%、last4 gap 与 GRU−pooled≥5pp 缓解；两族不做总体推断。",
+  "review": {
+    "verdict": "ACCEPTED",
+    "base": "c36e334e56ec107b88750741efb64aac1a18857f",
+    "head": "f8fe1ed090adbc26d58a2c1b2487a9038ca2b111",
+    "verified": {
+      "可证伪配对与泄漏审计：明确 6×12×2 分配、顺序/计数隔离、强基线、平局与泄漏检查，可独立复核": "已静态核对 order 层 3A/3B/2T 与 scope 层 1A/1B/2T 得每族 4/4/4；方向×条件矩阵显式断言 [[2,1],[1,2]] 或其列反转；order 对同 (role,text) 多重集，全部对同事件数/时间戳/末三条字节一致；scope 对允许不同 check 名或重复失败但仍强制同 suffix/计数/时间；标签集合语义（failed 加、passed 删、重复幂等）；side-swap 标签反转与同历史平局断言；144/288 仅 base×双语，额外变体独立记录不改分母；含词面/长度/位置/bag-of-event 对照与 5-gram、split 审计。",
+      "流式实时预算与停止规则：给出 p50/p95 门槛、连续性指标、扩展与停止条件": "20Hz 单事件流式分项测量 tokenization/embedding/state update/arrival-to-score，含 cold start 与 queueing；要求 regular p50/p95<=25/25ms、burst p50/p95<=50/50ms（p95 为约束）才具备实时候选资格；连续性用 50ms 帧+alpha=0.18，报告 raw/filtered range、TV、二阶差分、max step、censored settle 与 1s idle tail drift，对照 constant；取消任意 0.15 阈值并指出满幅首帧移动 0.18；两 holdout 仅可行性、逐族 decisive order≥7/12 且 primary gain≥10pp 才扩样，否则停止本版本；确认阶段 12 族/288 对且不复用，family bootstrap 10,000（seed 42），GRU 仅当 order 层较 pooling≥5pp 且下界>0。",
+      "仅设计无训练：只提交预注册/设计文档，不写生成器、不训练模型、不采集真实数据": "GitHub compare c36e334...f8fe1ed 仅新增 research/p3-paired-history.md 143 行，纯设计/预注册文档；无生成器、模型训练、项目测试运行或真实数据采集；文档明确合成/无情绪/无真实转录与不改视觉控制。"
+    },
+    "findings": {},
+    "resolved": {},
+    "risks": []
+  }
+}
