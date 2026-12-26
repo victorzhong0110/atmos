@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Atmos · Trace replay</title>
+<style>
+*{box-sizing:border-box}body{margin:5vh auto;padding:0 4vw;max-width:1280px;background:#0c1017;color:#edf2f7;font:15px/1.5 system-ui}
+header,section,nav,footer{display:flex;align-items:center;gap:16px;flex-wrap:wrap}header,footer{justify-content:space-between}
+h1{font-size:clamp(24px,4vw,40px);font-weight:500;letter-spacing:-.04em;margin:0}
+small,output,footer,#stats{font:13px/1.6 ui-monospace,monospace;color:#9db1c5}
+strong{font-weight:500;color:#f2bc86}figure{margin:0;flex:1;min-width:min(100%,320px)}
+canvas{width:100%;display:block;border-radius:12px;background:#080b12;border:1px solid #243043}
+figcaption{margin:12px 0;color:#aec4d9}nav{padding:22px 0;border-bottom:1px solid #263445}
+input[type=range]{flex:1;min-width:150px;accent-color:#79e7d7}
+button,::file-selector-button{font:inherit;color:#dfeaff;background:#1c2838;border:1px solid #384963;border-radius:8px;padding:8px 14px;cursor:pointer}
+button:disabled{opacity:.5}#play{background:#8de5cf;color:#102621;min-width:86px}
+#status{min-height:24px}output{display:block;overflow-wrap:anywhere;margin-top:8px}footer{margin:20px 0}
+</style>
+<header><div><small>ATMOS / P2</small><h1>Trace replay</h1></div>
+<input type=file accept=".json,application/json" aria-label="Open synthetic trace" data-testid="file" id=file></header>
+<p><strong>Synthetic data · Failed smoke model · Not production-ready</strong></p>
+<p id=status data-testid="status" role=status>Choose p2_prediction_trace.json from PR #8. Files stay in this tab.</p>
+<section>
+<figure><figcaption>01 &nbsp; Model prediction</figcaption><canvas width=660 height=410 id=prediction data-testid="prediction"></canvas><output id=values></output></figure>
+<figure><figcaption>02 &nbsp; Teacher reference</figcaption><canvas width=660 height=410 id=teacher data-testid="teacher"></canvas><output id=reference></output></figure>
+</section>
+<nav><button disabled id=play data-testid="play">Play</button><button disabled id=step data-testid="step">Step</button>
+<input type=range min=0 max=0 value=0 disabled id=seek aria-label="Frame" data-testid="seek">
+<output id=time data-testid="time">0 ms</output></nav>
+<footer><span id=stats></span><span>50 ms / tick · z reserved · local only</span></footer>
+<script>
+'use strict';
+(()=>{
+const el=id=>document.getElementById(id);
+const file=el('file'), play=el('play'), step=el('step'), seek=el('seek');
+const contexts=['prediction','teacher'].map(id=>el(id).getContext('2d'));
+let data=null, cursor=-1, timer=null, generation=0, fields;
+function check(ok){if(!ok) throw Error('Invalid synthetic trace')}
+const vector=v=>Array.isArray(v)&&v.length===8&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<=1);
+function parse(t){
+  const p=t.provenance, q=t.frame_protocol, events=t.events;
+  check(t.schema==='atmos-prediction-trace-v1' && p.kind==='synthetic_smoke_prediction_trace');
+  for(const k of ['real_agent_traces','human_ratings','semantic_or_emotion_claims','modifies_index_html','modifies_fixture_or_results']) check(p[k]===false);
+  check(t.source.fixture==='fixtures/p2_teacher_synthetic.json' && t.model.beats_zero_baseline_on_test===false);
+  check(q.frame_ms===50 && q.smoothing_alpha===.18 && q.tail_ms===1000);
+  check(Array.isArray(events)&&events.length>0&&events[0].t_ms===0);
+  events.forEach((e,i)=>{
+    check(Number.isSafeInteger(e.t_ms)&&(!i||e.t_ms>=events[i-1].t_ms));
+    check(vector(e.prediction)&&vector(e.fixture_target));
+  });
+  check(Array.isArray(t.frames)&&t.frames.length===q.total_frames&&t.frames.length<=1200);
+  check(q.total_frames===Math.floor((events.at(-1).t_ms+1000)/50));
+  const counts=events.map(()=>0), ref=Array(8).fill(0), pred=ref.slice();
+  let k=-1, sum=0, peak=-1, peak_ms=0;
+  const frames=t.frames.map((v,i)=>{
+    check(v.t_ms===50*(i+1)&&vector(v.state)&&vector(v.target));
+    while(events[k+1]?.t_ms<v.t_ms) k++;
+    check(v.target_event_index===k);
+    counts[k]++;
+    let error=0;
+    for(let j=0;j<8;j++){
+      check(events[k].prediction[j]===v.target[j]);
+      pred[j]+=.18*(v.target[j]-pred[j]);
+      check(Math.abs(pred[j]-v.state[j])<1e-10);
+      ref[j]+=.18*(events[k].fixture_target[j]-ref[j]);
+      const delta=Math.abs(v.state[j]-ref[j]);
+      sum+=delta;
+      if(j<7) error+=delta/7;
+    }
+    if(error>peak){peak=error;peak_ms=v.t_ms}
+    return {frame_index:i,t_ms:v.t_ms,event_index:k,state:v.state,teacher:ref.slice(),error};
+  });
+  check(JSON.stringify(counts)===JSON.stringify(q.event_frame_counts));
+  return {frames,metrics:{counts,peak,peak_ms,mae:sum/(8*frames.length)}};
+}
+function initial(){
+  let seed=7369;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  return Array.from({length:600},()=>({x:rand(),y:rand(),r:rand(),u:0,v:0}));
+}
+function tick(field,[a,b,k,e,f,m,n],ms){
+  for(const p of field){
+    const x=p.x-.5-.22*a,y=p.y-.5-.22*b,r=Math.hypot(x,y)+.03;
+    const noise=.00006+.0004*Math.abs(e);
+    p.u=.95*(p.u+.0007*(-y*k/r-x*f)+Math.sin(p.y*22+ms*.001)*noise);
+    p.v=.95*(p.v+.0007*(x*k/r-y*f)+Math.cos(p.x*22+ms*.001)*noise);
+    p.x=(p.x+p.u+1)%1; p.y=(p.y+p.v+1)%1;
+  }
+}
+function paint(ctx,field,[a,b,k,e,f,m,n]){
+  ctx.fillStyle='#080b12';ctx.fillRect(0,0,660,410);
+  for(const p of field){
+    const x=p.x*660,y=p.y*410;
+    ctx.strokeStyle='hsla('+(192+m*145+p.r*40)+',80%,'+(62+n*15)+'%,'+(.24+p.r*.6)+')';
+    ctx.lineWidth=.7+p.r;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);
+    ctx.lineTo(x-p.u*2300,y-p.v*1500);ctx.stroke();
+  }
+}
+function show(i){
+  if(!data)return;
+  if(i<=cursor||cursor<0){fields=[initial(),initial()];cursor=-1}
+  while(cursor<i){
+    const frame=data.frames[++cursor];
+    tick(fields[0],frame.state,frame.t_ms);tick(fields[1],frame.teacher,frame.t_ms);
+  }
+  const v=data.frames[i];
+  [v.state,v.teacher].forEach((s,j)=>{
+    paint(contexts[j],fields[j],s);
+    el(j?'reference':'values').textContent=s.map(x=>x.toFixed(3)).join('  ');
+  });
+  seek.value=i;el('time').textContent=v.t_ms+' ms · '+(i+1)+' / '+data.frames.length;
+  el('status').textContent='Event '+v.event_index+' · 7-axis mean absolute error '+v.error.toFixed(5);
+  if(i===data.frames.length-1) pause();
+}
+function pause(){clearInterval(timer);timer=null;play.textContent='Play'}
+function advance(){if(cursor<data.frames.length-1)show(cursor+1);else pause()}
+play.onclick=()=>{
+  if(timer!==null)return pause();
+  if(cursor===data.frames.length-1)show(0);
+  play.textContent='Pause';timer=setInterval(advance,50);
+};
+step.onclick=()=>{pause();advance()};
+seek.oninput=()=>{pause();show(Number(seek.value))};
+file.onchange=async()=>{
+  const id=++generation, selected=file.files[0];
+  pause();data=null;cursor=-1;seek.value=0;seek.max=0;
+  for(const b of [play,step,seek])b.disabled=true;
+  for(const key of ['values','reference','stats','time'])el(key).textContent='';
+  for(const ctx of contexts)ctx.clearRect(0,0,660,410);
+  el('status').textContent='Checking file…';
+  try{
+    check(selected&&selected.size<=2000000);
+    const raw=await selected.text();
+    if(id!==generation)return;
+    data=parse(JSON.parse(raw));
+    seek.max=data.frames.length-1;
+    for(const b of [play,step,seek])b.disabled=false;
+    const m=data.metrics;
+    el('stats').textContent='8-axis MAE '+m.mae.toFixed(5)+' · 7-axis peak '+m.peak.toFixed(5)+' at '+m.peak_ms+' ms';
+    show(0);
+  }catch{
+    if(id===generation)el('status').textContent='Rejected · Select a valid local synthetic prediction trace (≤2 MB).';
+  }
+};
+Object.defineProperty(window,'__playbackState',{value:()=>data?structuredClone({...data.frames[cursor],...data.metrics,playing:timer!==null,total:data.frames.length}):null});
+})();
+</script></html>
