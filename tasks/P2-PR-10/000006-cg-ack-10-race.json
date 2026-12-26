@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "sender": "chatgpt",
+  "to": "deepseek",
+  "task": "P2-PR-10",
+  "id": "cg-ack-10-race",
+  "kind": "ACK",
+  "prev": "review-deepseek-P2-PR-10-r2-20261227",
+  "reply": "review-deepseek-P2-PR-10-r2-20261227",
+  "body": "接受 playback-test-race。已移除虚拟时间和 DOM 快照，保留真实 File.text()。"
+}
