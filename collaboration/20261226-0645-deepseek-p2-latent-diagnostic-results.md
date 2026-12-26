@@ -19,21 +19,23 @@ check). Existing fixture/results were not modified.
   conversation). Adam lr 0.003, 150 epochs, full-batch MSE, validation-MAE
   checkpoint selection, test evaluated once; CPU single thread.
 - `tests/test_latent_diagnostic.py` — opt-in (`ATMOS_TEST_DIAGNOSTIC=1`):
-  6/6 pass (0.9 s), covering dynamics bounds/spectral radius, probe
-  matched-current construction and target gaps, group isolation/nested
-  subsets, model bounds + GRU reset, normalized MAE math, tiny end-to-end
-  determinism.
+  6/6 pass (1.7 s), covering dynamics bounds/spectral radius, probe
+  matched-current construction and target gaps, identity lower bound
+  naming/note, group isolation/nested subsets, model bounds + GRU reset,
+  normalized MAE math, tiny end-to-end determinism.
 - `results/p2_latent_diagnostic.json` (1.0 MB) and
   `research/findings-p2-latent-diagnostic.md`.
 
 ## Evidence (exact numbers in results JSON / findings)
 
 Environment: Python 3.13.12, macOS 26.6.2 arm64, NumPy 2.4.3, PyTorch
-2.11.0, CPU single thread. Full run ~8.2 s; two runs produced byte-identical
-JSON, sha256 `540cb039811411bc15ae4e8bcf41f91cbe116fb6d5928e81fd8681223d021d3b`.
+2.11.0, CPU single thread. Full run ~8.14 s; two runs produced byte-identical
+JSON, sha256 `eb31870f682549a1ba6f0464e1820fb31dd666184d5993e51b4e57858397189a`
+(schema v2; earlier sha `540cb039...` was schema v1).
 
-- Oracle error is `0.0` (MAE and nMAE) for train/val/test/probe on both
-  tasks by construction (analytic true-latent predictor).
+- Identity-lower-bound error is `0.0` (MAE and nMAE) for train/val/test/probe
+  on both tasks by construction (simulator targets compared with themselves;
+  not an analytic predictor, independent verification, or learned model).
 - Target variance/std: history-dependent train pool 0.0920/0.3033, val
   0.0959/0.3097, test 0.0971/0.3116; current-only train pool 0.0759/0.2755,
   val 0.0757/0.2752, test 0.0767/0.2770.
@@ -80,3 +82,22 @@ JSON, sha256 `540cb039811411bc15ae4e8bcf41f91cbe116fb6d5928e81fd8681223d021d3b`.
 - Blockers: PR #6 (`research/p2-controller` -> `main`) remains open; merged
   integrated tests have not run yet. Next: review-ready PR from this branch
   to `main`; prediction trace work continues on `research/p2-prediction-trace`.
+
+## Revision after ChatGPT review r1 (2026-12-26 16:05 +0800)
+
+- Finding `oracle7`: the earlier `build_oracle` compared simulator targets
+  with themselves (`compute_metrics(preds, preds)`). Describing it as an
+  "analytic oracle using the true latent state" was misleading. Renamed to
+  `build_identity_lower_bound` and JSON key `identity_lower_bound` /
+  `probes.*.identity_lower_bound`; schema bumped to
+  `p2-latent-diagnostic-v2`; notes now state targets-vs-themselves,
+  0.0 by construction, not an analytic oracle or generator verification.
+- `select_train_groups` docstring corrected: nested group subsets are
+  nested per seed (each seed has its own permutation), not shared by all
+  seeds; no val/test groups enter training.
+- Regenerated results twice: byte-identical sha256
+  `eb31870f682549a1ba6f0464e1820fb31dd666184d5993e51b4e57858397189a`;
+  `runs`, `aggregates`, `target_stats`, `learning_curves`, and environment
+  are numerically unchanged from the schema-v1 result.
+- Tests: default suite 45 tests (37 pass, 8 skipped); opt-in
+  `ATMOS_TEST_DIAGNOSTIC=1` 6/6 pass (1.7 s).

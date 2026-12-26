@@ -46,13 +46,17 @@ fixture and results are untouched.
   simulator. We report the known target gap between paired endpoints **and**
   each model's error against those known probe targets (MAE/nMAE), not only
   output differences.
-- Oracle: analytic predictor using the simulator's true latent state and
-  known dynamics. Its error is `0.0` in every split and probe by construction;
-  it is a lower bound, not a learned model.
+- Identity lower bound (previously mislabelled "oracle"): simulator targets
+  compared with themselves (`preds == y`). Its error is `0.0` in every split
+  and probe by construction. It is **not** an analytic predictor, **not** an
+  independent verification of the generator, and **not** a learned model.
 - Environment and reproducibility: Python 3.13.12, macOS 26.6.2 arm64,
-  NumPy 2.4.3, PyTorch 2.11.0, CPU, one thread. Full run takes about 8.2 s.
+  NumPy 2.4.3, PyTorch 2.11.0, CPU, one thread. Full run takes about 8.14 s.
   Two runs produced byte-identical JSON (sha256
-  `540cb039811411bc15ae4e8bcf41f91cbe116fb6d5928e81fd8681223d021d3b`).
+  `eb31870f682549a1ba6f0464e1820fb31dd666184d5993e51b4e57858397189a`);
+  schema is `p2-latent-diagnostic-v2` (`oracle` key renamed to
+  `identity_lower_bound`). All numeric results (`runs`, `aggregates`,
+  `target_stats`, `learning_curves`) are unchanged from the earlier run.
 
 Reproduce:
 
@@ -61,7 +65,7 @@ ATMOS_TEST_DIAGNOSTIC=1 python3 -m unittest tests.test_latent_diagnostic -v
 python3 diagnostics/latent_control.py --out results/p2_latent_diagnostic.json
 ```
 
-## Target scale and oracle
+## Target scale and identity lower bound
 
 | Task | Split | Mean abs | Variance | Std | Min | Max |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -72,8 +76,9 @@ python3 diagnostics/latent_control.py --out results/p2_latent_diagnostic.json
 | current_only | val | 0.2224 | 0.0757 | 0.2752 | -0.7306 | 0.6534 |
 | current_only | test | 0.2239 | 0.0767 | 0.2770 | -0.7390 | 0.6111 |
 
-Oracle MAE and normalized MAE are `0.0` for train/val/test/probe on both
-tasks.
+Identity-lower-bound MAE and normalized MAE are `0.0` for
+train/val/test/probe on both tasks (targets compared with themselves; not an
+independent predictor).
 
 ## Test results (3-seed mean [min, max])
 
@@ -188,7 +193,9 @@ Curves are stored per seed and aggregated in `results/p2_latent_diagnostic.json`
   sequence length 10, tanh dynamics, 3 model seeds, 150 epochs, one
   architecture/hyperparameter setting, and 2 held-out groups per split
   (16 val and 16 test conversations). No test-set tuning was done.
-- Oracle errors are `0.0` by construction and are not empirical baselines.
+- Identity-lower-bound errors are `0.0` by construction (targets compared
+  with themselves) and are not empirical baselines or independent
+  verification.
 - Only CPU single-thread measurements; no GPU, latency, or human preference
   claims.
 - PR #6 (`research/p2-controller` -> `main`) is still open at the time of

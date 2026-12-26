@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-SCHEMA = "p2-latent-diagnostic-v1"
+SCHEMA = "p2-latent-diagnostic-v2"
 INPUT_DIM = 4
 LATENT_DIM = 6
 TARGET_DIM = 8
@@ -208,7 +208,11 @@ def generate_conversations(dynamics, data_seed=DATA_SEED):
 
 
 def select_train_groups(seed, sample_size):
-    """Nested group subsets shared by all seeds; no val/test groups."""
+    """Nested group subsets within the same seed; no val/test groups.
+
+    Each seed draws its own permutation of the 32 train-pool groups, and
+    smaller sample sizes are prefixes of the same seed's permutation.
+    """
     if sample_size % CONVS_PER_GROUP:
         raise ValueError("sample_size must be a multiple of 8 conversations")
     count = sample_size // CONVS_PER_GROUP
@@ -389,21 +393,26 @@ def summarize_metric_values(values):
     }
 
 
-def build_oracle(task, splits, probe_rows):
-    """Exact simulator targets as predictor; lower bound by construction."""
-    oracle = {}
+def build_identity_lower_bound(task, splits, probe_rows):
+    """Identity lower bound: targets compared with themselves (preds == y).
+
+    This is not an analytic oracle and does not independently verify the
+    simulator or a learned predictor; it only records 0.0 error by identity.
+    """
+    identity_lower_bound = {}
     for split_name, arrays in splits.items():
         preds = arrays["y"]
-        oracle[split_name] = compute_metrics(preds, preds)
+        identity_lower_bound[split_name] = compute_metrics(preds, preds)
     probe_y = np.stack([row["y"] for row in probe_rows], axis=0)
-    oracle["probe"] = compute_metrics(probe_y, probe_y)
-    oracle["note"] = (
-        "analytic oracle uses the simulator's true latent state and known "
-        "dynamics; MAE is 0.0 by construction and is a lower bound, not a "
-        "learned model"
+    identity_lower_bound["probe"] = compute_metrics(probe_y, probe_y)
+    identity_lower_bound["note"] = (
+        "identity lower bound: simulator targets compared with themselves "
+        "(preds == targets); MAE is 0.0 by construction, not an analytic "
+        "oracle, not an independent verification of the generator, and not "
+        "a learned model"
     )
-    oracle["task"] = task
-    return oracle
+    identity_lower_bound["task"] = task
+    return identity_lower_bound
 
 
 def probe_evaluation(rows, predictions):
@@ -744,8 +753,8 @@ def run_diagnostic(
                 )
 
     target_statistics = {}
-    probe_summaries = {}
-    oracle = {}
+    probes = {}
+    identity_lower_bounds = {}
     for task in tasks:
         bundle = task_bundle[task]
         target_statistics[task] = {
@@ -755,15 +764,19 @@ def run_diagnostic(
         }
         probe_rows = bundle["probe_rows"]
         probe_targets = np.stack([row["y"] for row in probe_rows], axis=0)
-        probe_oracle = compute_metrics(probe_targets, probe_targets)
-        probe_oracle["note"] = (
-            "analytic oracle on probe endpoints; 0.0 by construction"
+        probe_identity_lower_bound = compute_metrics(
+            probe_targets, probe_targets
         )
-        probe_summaries[task] = {
+        probe_identity_lower_bound["note"] = (
+            "identity lower bound on probe endpoints: targets compared "
+            "with themselves (preds == targets); 0.0 by construction, not "
+            "an analytic oracle or independent verification"
+        )
+        probes[task] = {
             "pairs": len(probe_rows) // 2,
             "target_gap": bundle["target_gap"],
             "target_stats": target_stats(probe_targets),
-            "oracle": probe_oracle,
+            "identity_lower_bound": probe_identity_lower_bound,
             "model_aggregates": [
                 {
                     "model": agg["model"],
@@ -774,7 +787,9 @@ def run_diagnostic(
                 if agg["task"] == task
             ],
         }
-        oracle[task] = build_oracle(task, bundle["splits"], probe_rows)
+        identity_lower_bounds[task] = build_identity_lower_bound(
+            task, bundle["splits"], probe_rows
+        )
 
     result = {
         "schema": SCHEMA,
@@ -841,9 +856,10 @@ def run_diagnostic(
                 "recurrence is unnecessary, so a current-only model should "
                 "suffice and history adds no target information"
             ),
-            "oracle": (
-                "uses the simulator's true latent state and known dynamics; "
-                "MAE is 0.0 by construction (lower bound, not learned)"
+            "identity_lower_bound": (
+                "targets compared with themselves (preds == targets); MAE is "
+                "0.0 by construction (not an analytic oracle, not an "
+                "independent verification of the generator, not a learned model)"
             ),
             "models": {
                 "zero": "constant zero prediction",
@@ -882,8 +898,8 @@ def run_diagnostic(
             ),
         },
         "target_stats": target_statistics,
-        "oracle": oracle,
-        "probes": probe_summaries,
+        "identity_lower_bound": identity_lower_bounds,
+        "probes": probes,
         "runs": runs,
         "aggregates": aggregates,
         "learning_curves": learning_curves,

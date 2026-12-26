@@ -1,5 +1,5 @@
 {
-  "schema": "p2-latent-diagnostic-v1",
+  "schema": "p2-latent-diagnostic-v2",
   "scope": "procedural latent diagnostic; isolates controller optimization, sample size, and memory capacity; explicitly separate from semantic evaluation and existing P2 fixture/results",
   "provenance": {
     "kind": "procedural_synthetic_latent_diagnostic",
@@ -90,7 +90,7 @@
     "input_distribution": "independent direct latent inputs x_t ~ Uniform[-1, 1]^4; no MiniLM or language features",
     "history_dependent_dynamics": "z_t = tanh(W z_{t-1} + U x_t + b), z_0 = 0, y_t = tanh(V z_t); W orthogonal scaled to spectral radius 0.9; U scale 0.9, b scale 0.15, V scale 0.3",
     "current_only_control": "same U, b, V with W = 0: y_t = tanh(V tanh(U x_t + b)); recurrence is unnecessary, so a current-only model should suffice and history adds no target information",
-    "oracle": "uses the simulator's true latent state and known dynamics; MAE is 0.0 by construction (lower bound, not learned)",
+    "identity_lower_bound": "targets compared with themselves (preds == targets); MAE is 0.0 by construction (not an analytic oracle, not an independent verification of the generator, not a learned model)",
     "models": {
       "zero": "constant zero prediction",
       "train_mean": "constant per-dimension mean of selected train targets",
@@ -201,7 +201,7 @@
       }
     }
   },
-  "oracle": {
+  "identity_lower_bound": {
     "history_dependent": {
       "train": {
         "mae": 0.0,
@@ -279,7 +279,7 @@
         "mean_adjacent_abs_change": 0.0,
         "target_mean_adjacent_abs_change": 0.0
       },
-      "note": "analytic oracle uses the simulator's true latent state and known dynamics; MAE is 0.0 by construction and is a lower bound, not a learned model",
+      "note": "identity lower bound: simulator targets compared with themselves (preds == targets); MAE is 0.0 by construction, not an analytic oracle, not an independent verification of the generator, and not a learned model",
       "task": "history_dependent"
     },
     "current_only": {
@@ -359,7 +359,7 @@
         "mean_adjacent_abs_change": 0.0,
         "target_mean_adjacent_abs_change": 0.0
       },
-      "note": "analytic oracle uses the simulator's true latent state and known dynamics; MAE is 0.0 by construction and is a lower bound, not a learned model",
+      "note": "identity lower bound: simulator targets compared with themselves (preds == targets); MAE is 0.0 by construction, not an analytic oracle, not an independent verification of the generator, and not a learned model",
       "task": "current_only"
     }
   },
@@ -443,7 +443,7 @@
         "min": -0.6730902990822047,
         "max": 0.6801427395945231
       },
-      "oracle": {
+      "identity_lower_bound": {
         "mae": 0.0,
         "rmse": 0.0,
         "normalized_mae": 0.0,
@@ -461,7 +461,7 @@
         "prediction_variation_ratio": 0.0,
         "mean_adjacent_abs_change": 0.0,
         "target_mean_adjacent_abs_change": 0.0,
-        "note": "analytic oracle on probe endpoints; 0.0 by construction"
+        "note": "identity lower bound on probe endpoints: targets compared with themselves (preds == targets); 0.0 by construction, not an analytic oracle or independent verification"
       },
       "model_aggregates": [
         {
@@ -2345,7 +2345,7 @@
         "min": -0.6525308986057023,
         "max": 0.5388161735239478
       },
-      "oracle": {
+      "identity_lower_bound": {
         "mae": 0.0,
         "rmse": 0.0,
         "normalized_mae": 0.0,
@@ -2363,7 +2363,7 @@
         "prediction_variation_ratio": 0.0,
         "mean_adjacent_abs_change": 0.0,
         "target_mean_adjacent_abs_change": 0.0,
-        "note": "analytic oracle on probe endpoints; 0.0 by construction"
+        "note": "identity lower bound on probe endpoints: targets compared with themselves (preds == targets); 0.0 by construction, not an analytic oracle or independent verification"
       },
       "model_aggregates": [
         {

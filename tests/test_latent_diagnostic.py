@@ -71,11 +71,17 @@ class LatentDiagnosticTest(unittest.TestCase):
         self.assertGreater(history_gap["max_abs_across_pairs"], 0.0)
         self.assertGreater(history_gap["min_pair_max_abs"], 0.0)
         self.assertEqual(current_gap["max_abs_across_pairs"], 0.0)
-        # Oracle probe error is exact by construction.
+        # Identity lower bound compares targets with themselves; it is not
+        # an analytic oracle or an independent verification of the generator.
         targets = np.stack([row["y"] for row in history_rows], axis=0)
-        oracle = lc.compute_metrics(targets, targets)
-        self.assertEqual(oracle["mae"], 0.0)
-        self.assertEqual(oracle["normalized_mae"], 0.0)
+        lower_bound = lc.build_identity_lower_bound(
+            "history_dependent", {"val": {"y": targets}}, history_rows
+        )
+        self.assertEqual(lower_bound["val"]["mae"], 0.0)
+        self.assertEqual(lower_bound["val"]["normalized_mae"], 0.0)
+        self.assertEqual(lower_bound["probe"]["mae"], 0.0)
+        self.assertIn("identity lower bound", lower_bound["note"])
+        self.assertIn("not an analytic oracle", lower_bound["note"])
 
     def test_group_held_out_split_and_nested_subsets(self):
         lc = self.lc
@@ -170,7 +176,7 @@ class LatentDiagnosticTest(unittest.TestCase):
             json.dumps(first, sort_keys=True),
             json.dumps(second, sort_keys=True),
         )
-        self.assertEqual(first["schema"], "p2-latent-diagnostic-v1")
+        self.assertEqual(first["schema"], "p2-latent-diagnostic-v2")
         self.assertEqual(
             set(first["provenance"]),
             {
@@ -187,9 +193,13 @@ class LatentDiagnosticTest(unittest.TestCase):
         self.assertFalse(first["provenance"]["uses_minilm"])
         self.assertTrue(first["provenance"]["uses_direct_latent_inputs"])
         for task in lc.TASKS:
-            oracle = first["oracle"][task]
+            lower_bound = first["identity_lower_bound"][task]
             for split in ("train", "val", "test", "probe"):
-                self.assertEqual(oracle[split]["mae"], 0.0)
+                self.assertEqual(lower_bound[split]["mae"], 0.0)
+            self.assertIn("identity lower bound", lower_bound["note"])
+            self.assertEqual(
+                first["probes"][task]["identity_lower_bound"]["mae"], 0.0
+            )
             stats = first["target_stats"][task]
             self.assertGreater(stats["val"]["variance"], 0.0)
             self.assertGreater(stats["test"]["variance"], 0.0)
