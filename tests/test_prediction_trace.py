@@ -200,7 +200,27 @@ class PredictionTraceTest(unittest.TestCase):
             fixture_path="fixtures/p2_teacher_synthetic.json",
             smoke_path="results/p2_smoke.json",
         )
-        self._assert_reproduces(regenerated, self.trace)
+        comparison = self._assert_reproduces(regenerated, self.trace)
+        self.assertTrue(comparison["metadata_match"])
+        # Recurrence: the accepted regenerated frames still satisfy the
+        # smoothing rule and the event prediction contract on the 50 ms grid.
+        previous = [0.0] * 8
+        for frame in regenerated["frames"]:
+            self.assertEqual(
+                frame["target"],
+                regenerated["events"][frame["target_event_index"]][
+                    "prediction"
+                ],
+            )
+            for old_state, target, state in zip(
+                previous, frame["target"], frame["state"]
+            ):
+                self.assertAlmostEqual(
+                    state,
+                    old_state + 0.18 * (target - old_state),
+                    places=12,
+                )
+            previous = frame["state"]
 
     def test_environment_change_does_not_obscure_numeric_trace(self):
         changed = copy.deepcopy(self.trace)
@@ -234,6 +254,177 @@ class PredictionTraceTest(unittest.TestCase):
         comparison = et.compare_trace_documents(model_drift, self.trace)
         self.assertFalse(comparison["numeric_trace_match"])
         self.assertFalse(comparison["matched"])
+
+    def _other_environment(self, doc):
+        changed = copy.deepcopy(doc)
+        changed["environment"]["platform"] = "Linux-test"
+        changed["environment"]["python"] = "3.99.0"
+        changed["environment"]["torch"] = "0.0.0"
+        return changed
+
+    def _drifted(self, left_value, right_value, path=("frames", 0, "state", 0)):
+        committed = copy.deepcopy(self.trace)
+        node = committed
+        for key in path[:-1]:
+            node = node[key]
+        node[path[-1]] = right_value
+        regenerated = self._other_environment(committed)
+        node = regenerated
+        for key in path[:-1]:
+            node = node[key]
+        node[path[-1]] = left_value
+        return regenerated, committed
+
+    def test_cross_environment_tolerance_accepts_1_35e_7(self):
+        regenerated, committed = self._drifted(0.100000135, 0.1)
+        comparison = self.et.compare_trace_documents(regenerated, committed)
+        self.assertTrue(comparison["metadata_match"])
+        self.assertTrue(comparison["numeric_trace_match"])
+        self.assertFalse(comparison["environment_match"])
+        self.assertTrue(comparison["matched"])
+        self.assertFalse(comparison["exact_match"])
+        self.assertEqual(comparison["tolerance"], 1e-6)
+        self.assertEqual(
+            comparison["max_deviation_path"], "frames[0].state[0]"
+        )
+        self.assertEqual(comparison["max_abs_deviation"], 1.35e-7)
+        self.assertEqual(comparison["nonzero_deviation_count"], 1)
+        self.assertEqual(comparison["mismatch_paths"], [])
+
+    def test_same_environment_micro_drift_is_rejected(self):
+        committed = copy.deepcopy(self.trace)
+        regenerated = copy.deepcopy(self.trace)
+        committed["frames"][0]["state"][0] = 0.1
+        regenerated["frames"][0]["state"][0] = 0.100000135
+        comparison = self.et.compare_trace_documents(regenerated, committed)
+        self.assertTrue(comparison["environment_match"])
+        self.assertFalse(comparison["numeric_trace_match"])
+        self.assertFalse(comparison["matched"])
+        self.assertFalse(comparison["exact_match"])
+        self.assertIn("frames[0].state[0]", comparison["mismatch_paths"])
+
+    def test_cross_environment_tolerance_boundary_is_decimal_strict(self):
+        regenerated, committed = self._drifted(0.001, 0.001001)
+        # Binary float subtraction rounds 0.001001 - 0.001 below 1e-6; the
+        # decimal difference is exactly 1e-6 and must be rejected.
+        self.assertLess(0.001001 - 0.001, 1e-6)
+        comparison = self.et.compare_trace_documents(regenerated, committed)
+        self.assertFalse(comparison["numeric_trace_match"])
+        self.assertFalse(comparison["matched"])
+        self.assertIn("frames[0].state[0]", comparison["mismatch_paths"])
+        regenerated, committed = self._drifted(0.001, 0.001000999)
+        comparison = self.et.compare_trace_documents(regenerated, committed)
+        self.assertTrue(comparison["numeric_trace_match"])
+        self.assertTrue(comparison["matched"])
+        regenerated, committed = self._drifted(0.001, 0.0011)
+        comparison = self.et.compare_trace_documents(regenerated, committed)
+        self.assertFalse(comparison["numeric_trace_match"])
+        self.assertFalse(comparison["matched"])
+
+    def test_cross_environment_strict_fields_reject_tampering(self):
+        cases = [
+            ("fixture_target", ("events", 0, "fixture_target", 0), lambda v: v + 1e-7),
+            ("recorded_zero_mae", ("model", "recorded_zero_test_mae"), lambda v: v + 1e-7),
+            ("verification_recorded_zero", ("model", "retraining_verification", "recorded_zero_test_mae"), lambda v: v + 1e-7),
+            ("verification_tolerance", ("model", "retraining_verification", "tolerance"), lambda v: v + 1e-7),
+            ("best_epoch", ("model", "best_epoch"), lambda v: v + 1),
+            ("frame_time", ("frames", 0, "t_ms"), lambda v: v + 1),
+            ("target_event_index", ("frames", 0, "target_event_index"), lambda v: v + 1),
+            ("event_time", ("events", 1, "t_ms"), lambda v: v + 1),
+            ("boolean", ("model", "beats_zero_baseline_on_test"), lambda v: not v),
+            ("summary_time", ("summary", "first_frame_t_ms"), lambda v: v + 1),
+        ]
+        for name, path, mutate in cases:
+            with self.subTest(field=name):
+                regenerated = self._other_environment(self.trace)
+                node = regenerated
+                for key in path[:-1]:
+                    node = node[key]
+                node[path[-1]] = mutate(node[path[-1]])
+                comparison = self.et.compare_trace_documents(
+                    regenerated, self.trace
+                )
+                self.assertTrue(comparison["metadata_match"], name)
+                self.assertFalse(comparison["numeric_trace_match"], name)
+                self.assertFalse(comparison["matched"], name)
+                self.assertIn(
+                    self.et._format_path(path),
+                    comparison["mismatch_paths"],
+                    name,
+                )
+
+    def test_cross_environment_structure_tampering_is_rejected(self):
+        regenerated = self._other_environment(self.trace)
+        del regenerated["model"]["seed"]
+        comparison = self.et.compare_trace_documents(regenerated, self.trace)
+        self.assertFalse(comparison["numeric_trace_match"])
+        self.assertIn("model", comparison["mismatch_paths"])
+
+        regenerated = self._other_environment(self.trace)
+        regenerated["frames"][0]["extra"] = 1.0
+        comparison = self.et.compare_trace_documents(regenerated, self.trace)
+        self.assertFalse(comparison["numeric_trace_match"])
+        self.assertIn("frames[0]", comparison["mismatch_paths"])
+
+        regenerated = self._other_environment(self.trace)
+        regenerated["frames"].pop()
+        comparison = self.et.compare_trace_documents(regenerated, self.trace)
+        self.assertFalse(comparison["numeric_trace_match"])
+        self.assertIn("frames", comparison["mismatch_paths"])
+
+        regenerated = self._other_environment(self.trace)
+        regenerated["frames"][0]["state"][0] = 0
+        comparison = self.et.compare_trace_documents(regenerated, self.trace)
+        self.assertFalse(comparison["numeric_trace_match"])
+        self.assertIn("frames[0].state[0]", comparison["mismatch_paths"])
+
+        regenerated = self._other_environment(self.trace)
+        del regenerated["frames"]
+        comparison = self.et.compare_trace_documents(regenerated, self.trace)
+        self.assertFalse(comparison["numeric_trace_match"])
+        self.assertIn("frames", comparison["mismatch_paths"])
+
+    def test_missing_environment_and_non_finite_are_rejected(self):
+        regenerated, committed = self._drifted(0.100000135, 0.1)
+        del regenerated["environment"]
+        comparison = self.et.compare_trace_documents(regenerated, committed)
+        self.assertFalse(comparison["environment_valid"])
+        self.assertFalse(comparison["matched"])
+        self.assertFalse(comparison["numeric_trace_match"])
+
+        regenerated, committed = self._drifted(0.100000135, 0.1)
+        del regenerated["environment"]
+        del committed["environment"]
+        comparison = self.et.compare_trace_documents(regenerated, committed)
+        self.assertFalse(comparison["environment_valid"])
+        self.assertFalse(comparison["matched"])
+
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(non_finite=bad):
+                regenerated, committed = self._drifted(0.100000135, 0.1)
+                regenerated["frames"][0]["state"][0] = bad
+                comparison = self.et.compare_trace_documents(
+                    regenerated, committed
+                )
+                self.assertFalse(comparison["numeric_trace_match"])
+                self.assertFalse(comparison["matched"])
+                self.assertIn(
+                    "frames[0].state[0]", comparison["mismatch_paths"]
+                )
+
+    def test_exact_match_retains_whole_document_meaning(self):
+        comparison = self.et.compare_trace_documents(self.trace, self.trace)
+        self.assertTrue(comparison["environment_valid"])
+        self.assertTrue(comparison["environment_match"])
+        self.assertTrue(comparison["matched"])
+        self.assertTrue(comparison["exact_match"])
+        self.assertEqual(comparison["max_abs_deviation"], 0.0)
+        self.assertEqual(comparison["mismatch_paths"], [])
+        changed = self._other_environment(self.trace)
+        comparison = self.et.compare_trace_documents(changed, self.trace)
+        self.assertTrue(comparison["matched"])
+        self.assertFalse(comparison["environment_match"])
+        self.assertFalse(comparison["exact_match"])
 
 
 if __name__ == "__main__":

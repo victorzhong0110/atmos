@@ -14,6 +14,7 @@ production-ready, not semantic or emotion output, and not real data.
 from __future__ import annotations
 
 import argparse
+from decimal import Decimal
 import hashlib
 import json
 import math
@@ -126,29 +127,195 @@ def build_frames(event_times, event_targets, frame_ms=FRAME_MS, tail_ms=TAIL_MS,
 
 NUMERIC_TRACE_FIELDS = ("model", "events", "frames", "summary")
 
+# Cross-environment tolerance: absolute error strictly below 1e-6, relative
+# tolerance 0. Only the explicit retrain-derived floating paths below may use
+# it, and only when both documents carry a complete, valid environment that
+# differs (for example a different torch/Python/host). Same environment keeps
+# exact equality; every other numeric value, structure element, index,
+# timestamp, epoch, count, boolean and metadata field stays strict.
+TRACE_TOLERANCE = Decimal("0.000001")
+TOLERANCE_FLOAT_PATHS = (
+    ("model", "best_val_mae"),
+    ("model", "val_mae"),
+    ("model", "test_mae"),
+    ("model", "retraining_verification", "max_abs_metric_diff"),
+    ("events", "*", "prediction", "*"),
+    ("frames", "*", "target", "*"),
+    ("frames", "*", "state", "*"),
+    ("summary", "final_state", "*"),
+    ("summary", "max_abs_state"),
+)
+ENVIRONMENT_KEYS = ("python", "platform", "torch", "torch_num_threads", "device")
+
 
 def _json_equal(left, right):
     return json.dumps(left, sort_keys=True) == json.dumps(right, sort_keys=True)
 
 
-def compare_trace_documents(regenerated, committed):
-    """Compare a regenerated trace with a committed trace in three parts.
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
 
-    Environment metadata (``environment``: platform, Python, torch, thread
-    count, device) is compared separately so a different host cannot cause a
-    false numeric failure. The deterministic numeric trace (``model``,
-    ``events``, ``frames``, ``summary``) and all remaining metadata must match
-    exactly regardless of environment; in the same environment the complete
-    document must match exactly (``exact_match``).
+
+def _format_path(path):
+    out = ""
+    for part in path:
+        if isinstance(part, int):
+            out += f"[{part}]"
+        else:
+            out += ("." if out else "") + str(part)
+    return out or "<root>"
+
+
+def _is_tolerance_path(path):
+    for pattern in TOLERANCE_FLOAT_PATHS:
+        if len(pattern) != len(path):
+            continue
+        if all(
+            expected == "*" or expected == actual
+            for expected, actual in zip(pattern, path)
+        ):
+            return True
+    return False
+
+
+def _non_finite_paths(value, path=()):
+    if isinstance(value, bool):
+        return []
+    if isinstance(value, float):
+        return [] if math.isfinite(value) else [_format_path(path)]
+    if isinstance(value, dict):
+        paths = []
+        for key, item in value.items():
+            paths.extend(_non_finite_paths(item, path + (key,)))
+        return paths
+    if isinstance(value, list):
+        paths = []
+        for index, item in enumerate(value):
+            paths.extend(_non_finite_paths(item, path + (index,)))
+        return paths
+    return []
+
+
+def _valid_environment(environment):
+    if not isinstance(environment, dict) or set(environment) != set(
+        ENVIRONMENT_KEYS
+    ):
+        return False
+    return not any(
+        isinstance(value, float) and not math.isfinite(value)
+        for value in environment.values()
+    )
+
+
+class _NumericTraceComparison:
+    """Walk the four numeric trace fields.
+
+    At an explicitly listed tolerance path the absolute difference is
+    computed in decimal (Decimal(str(value))) so a decimal difference of
+    exactly 1e-6 is not rounded below the threshold by binary subtraction.
+    Everywhere else values, structure and types must match exactly.
+    """
+
+    def __init__(self, tolerance_active):
+        self.tolerance_active = tolerance_active
+        self.mismatch_paths = []
+        self.nonzero_deviation_count = 0
+        self.max_deviation = Decimal(0)
+        self.max_deviation_path = None
+
+    def _record_deviation(self, path, difference):
+        if difference == 0:
+            return
+        self.nonzero_deviation_count += 1
+        if difference > self.max_deviation:
+            self.max_deviation = difference
+            self.max_deviation_path = _format_path(path)
+
+    def compare(self, left, right, path):
+        if _is_tolerance_path(path):
+            self._compare_tolerance_leaf(left, right, path)
+            return
+        if isinstance(left, dict) and isinstance(right, dict):
+            if set(left) != set(right):
+                self.mismatch_paths.append(_format_path(path))
+            for key in sorted(set(left) & set(right), key=str):
+                self.compare(left[key], right[key], path + (key,))
+            return
+        if isinstance(left, list) and isinstance(right, list):
+            if len(left) != len(right):
+                self.mismatch_paths.append(_format_path(path))
+            for index in range(min(len(left), len(right))):
+                self.compare(left[index], right[index], path + (index,))
+            return
+        if _is_number(left) and _is_number(right):
+            if type(left) is not type(right):
+                self.mismatch_paths.append(_format_path(path))
+                return
+            if not (math.isfinite(left) and math.isfinite(right)):
+                self.mismatch_paths.append(_format_path(path))
+                return
+            difference = abs(Decimal(str(left)) - Decimal(str(right)))
+            self._record_deviation(path, difference)
+            if difference != 0:
+                self.mismatch_paths.append(_format_path(path))
+            return
+        if not _json_equal(left, right):
+            self.mismatch_paths.append(_format_path(path))
+
+    def _compare_tolerance_leaf(self, left, right, path):
+        label = _format_path(path)
+        if (
+            not _is_number(left)
+            or not _is_number(right)
+            or type(left) is not type(right)
+        ):
+            self.mismatch_paths.append(label)
+            return
+        if not (math.isfinite(left) and math.isfinite(right)):
+            self.mismatch_paths.append(label)
+            return
+        difference = abs(Decimal(str(left)) - Decimal(str(right)))
+        self._record_deviation(path, difference)
+        if difference == 0:
+            return
+        if self.tolerance_active:
+            if difference >= TRACE_TOLERANCE:
+                self.mismatch_paths.append(label)
+        else:
+            self.mismatch_paths.append(label)
+
+
+def compare_trace_documents(regenerated, committed):
+    """Compare a regenerated trace with a committed trace.
+
+    Environment metadata (environment: platform, Python, torch, thread
+    count, device) is compared separately. Both documents must contain a
+    complete environment; a missing or malformed environment is rejected.
+
+    In the same environment (environment_match) the complete document must
+    match exactly and exact_match keeps that meaning. In a different
+    environment, only the explicit retrain-derived floating paths in
+    TOLERANCE_FLOAT_PATHS may differ by an absolute error strictly below
+    TRACE_TOLERANCE (1e-6, relative tolerance 0, compared as
+    Decimal(str(value))). Everything else -- fixture targets, recorded
+    reference values, epochs, indices, timestamps, counts, booleans,
+    structure and non-environment metadata -- stays exact. Non-finite
+    numbers are rejected. The result reports the maximum absolute deviation
+    and its path, plus all numeric mismatch paths.
     """
     if not isinstance(regenerated, dict) or not isinstance(committed, dict):
         raise TypeError("trace documents must be dicts")
-    regenerated_numeric = {
-        key: regenerated.get(key) for key in NUMERIC_TRACE_FIELDS
-    }
-    committed_numeric = {
-        key: committed.get(key) for key in NUMERIC_TRACE_FIELDS
-    }
+    regenerated_environment = regenerated.get("environment")
+    committed_environment = committed.get("environment")
+    environment_valid = _valid_environment(
+        regenerated_environment
+    ) and _valid_environment(committed_environment)
+    environment_match = bool(
+        environment_valid
+        and _json_equal(regenerated_environment, committed_environment)
+    )
+    tolerance_active = environment_valid and not environment_match
+
     regenerated_metadata = {
         key: value
         for key, value in regenerated.items()
@@ -159,20 +326,40 @@ def compare_trace_documents(regenerated, committed):
         for key, value in committed.items()
         if key != "environment" and key not in NUMERIC_TRACE_FIELDS
     }
-    metadata_match = _json_equal(regenerated_metadata, committed_metadata)
-    numeric_trace_match = _json_equal(regenerated_numeric, committed_numeric)
-    environment_match = _json_equal(
-        regenerated.get("environment"), committed.get("environment")
+    metadata_match = bool(
+        _json_equal(regenerated_metadata, committed_metadata)
+        and not _non_finite_paths(regenerated_metadata)
+        and not _non_finite_paths(committed_metadata)
     )
-    matched = metadata_match and numeric_trace_match
+
+    numeric_comparison = _NumericTraceComparison(tolerance_active)
+    for key in NUMERIC_TRACE_FIELDS:
+        in_regenerated = key in regenerated
+        in_committed = key in committed
+        if in_regenerated != in_committed:
+            numeric_comparison.mismatch_paths.append(key)
+        elif in_regenerated:
+            numeric_comparison.compare(
+                regenerated[key], committed[key], (key,)
+            )
+    numeric_trace_match = not numeric_comparison.mismatch_paths
+    matched = bool(
+        metadata_match and numeric_trace_match and environment_valid
+    )
     return {
         "metadata_match": metadata_match,
         "numeric_trace_match": numeric_trace_match,
         "environment_match": environment_match,
+        "environment_valid": environment_valid,
         "matched": matched,
         "exact_match": bool(matched and environment_match),
-        "regenerated_environment": regenerated.get("environment"),
-        "committed_environment": committed.get("environment"),
+        "tolerance": float(TRACE_TOLERANCE),
+        "max_abs_deviation": float(numeric_comparison.max_deviation),
+        "max_deviation_path": numeric_comparison.max_deviation_path,
+        "mismatch_paths": numeric_comparison.mismatch_paths,
+        "nonzero_deviation_count": numeric_comparison.nonzero_deviation_count,
+        "regenerated_environment": regenerated_environment,
+        "committed_environment": committed_environment,
     }
 
 
