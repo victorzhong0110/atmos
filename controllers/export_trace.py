@@ -146,6 +146,7 @@ TOLERANCE_FLOAT_PATHS = (
     ("summary", "max_abs_state"),
 )
 ENVIRONMENT_KEYS = ("python", "platform", "torch", "torch_num_threads", "device")
+ENVIRONMENT_STRING_KEYS = ("python", "platform", "torch", "device")
 
 
 def _json_equal(left, right):
@@ -197,14 +198,23 @@ def _non_finite_paths(value, path=()):
 
 
 def _valid_environment(environment):
+    """Require all five environment fields with strict types.
+
+    The four text fields must be non-empty, non-whitespace strings; the
+    thread count must be a positive int (bool is rejected because
+    type(True) is not int). Anything else makes the environment invalid,
+    which rejects the comparison and never activates the tolerance.
+    """
     if not isinstance(environment, dict) or set(environment) != set(
         ENVIRONMENT_KEYS
     ):
         return False
-    return not any(
-        isinstance(value, float) and not math.isfinite(value)
-        for value in environment.values()
-    )
+    for key in ENVIRONMENT_STRING_KEYS:
+        value = environment[key]
+        if not isinstance(value, str) or not value.strip():
+            return False
+    threads = environment["torch_num_threads"]
+    return type(threads) is int and threads > 0
 
 
 class _NumericTraceComparison:
@@ -256,7 +266,9 @@ class _NumericTraceComparison:
                 return
             difference = abs(Decimal(str(left)) - Decimal(str(right)))
             self._record_deviation(path, difference)
-            if difference != 0:
+            # Strict JSON equality keeps the original semantics, including
+            # signed zero (0.0 vs -0.0) and int/float distinctions.
+            if not _json_equal(left, right):
                 self.mismatch_paths.append(_format_path(path))
             return
         if not _json_equal(left, right):
@@ -276,12 +288,12 @@ class _NumericTraceComparison:
             return
         difference = abs(Decimal(str(left)) - Decimal(str(right)))
         self._record_deviation(path, difference)
-        if difference == 0:
-            return
         if self.tolerance_active:
             if difference >= TRACE_TOLERANCE:
                 self.mismatch_paths.append(label)
-        else:
+        elif not _json_equal(left, right):
+            # Same environment (or invalid environment): exact JSON
+            # semantics, so 0.0 vs -0.0 is still a mismatch.
             self.mismatch_paths.append(label)
 
 

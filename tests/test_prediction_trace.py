@@ -426,6 +426,79 @@ class PredictionTraceTest(unittest.TestCase):
         self.assertFalse(comparison["environment_match"])
         self.assertFalse(comparison["exact_match"])
 
+    def test_invalid_environment_never_enables_tolerance(self):
+        invalid_environments = {
+            "python_null": {"python": None},
+            "python_blank": {"python": "   "},
+            "platform_blank": {"platform": "   "},
+            "torch_empty": {"torch": ""},
+            "device_list": {"device": []},
+            "threads_bool": {"torch_num_threads": True},
+            "threads_zero": {"torch_num_threads": 0},
+            "threads_negative": {"torch_num_threads": -1},
+            "threads_float": {"torch_num_threads": 1.0},
+            "threads_str": {"torch_num_threads": "1"},
+            "threads_none": {"torch_num_threads": None},
+            "missing_device": {"device": "<remove>"},
+            "missing_threads": {"torch_num_threads": "<remove>"},
+            "extra_key": {"extra": "x"},
+        }
+        for name, change in invalid_environments.items():
+            with self.subTest(env=name):
+                regenerated, committed = self._drifted(0.100000135, 0.1)
+                for key, value in change.items():
+                    if value == "<remove>":
+                        regenerated["environment"].pop(key, None)
+                    else:
+                        regenerated["environment"][key] = value
+                comparison = self.et.compare_trace_documents(
+                    regenerated, committed
+                )
+                self.assertFalse(comparison["environment_valid"], name)
+                self.assertFalse(comparison["matched"], name)
+                # An invalid environment must never switch on the tolerance.
+                self.assertFalse(comparison["numeric_trace_match"], name)
+                self.assertIn(
+                    "frames[0].state[0]", comparison["mismatch_paths"], name
+                )
+        regenerated = self._other_environment(self.trace)
+        regenerated["environment"]["device"] = []
+        comparison = self.et.compare_trace_documents(regenerated, self.trace)
+        self.assertFalse(comparison["environment_valid"])
+        self.assertFalse(comparison["matched"])
+
+    def test_signed_zero_keeps_json_equal_semantics(self):
+        committed = copy.deepcopy(self.trace)
+        committed["frames"][0]["state"][0] = -0.0
+        regenerated = copy.deepcopy(committed)
+        # Both -0.0: the documents are exact.
+        comparison = self.et.compare_trace_documents(regenerated, committed)
+        self.assertTrue(comparison["environment_match"])
+        self.assertTrue(comparison["matched"])
+        self.assertTrue(comparison["exact_match"])
+        # Same environment, +0.0 vs -0.0: original strict JSON semantics.
+        regenerated_same_env = copy.deepcopy(committed)
+        regenerated_same_env["frames"][0]["state"][0] = 0.0
+        comparison = self.et.compare_trace_documents(
+            regenerated_same_env, committed
+        )
+        self.assertTrue(comparison["environment_match"])
+        self.assertFalse(comparison["numeric_trace_match"])
+        self.assertFalse(comparison["matched"])
+        self.assertFalse(comparison["exact_match"])
+        self.assertIn("frames[0].state[0]", comparison["mismatch_paths"])
+        # Cross environment: zero absolute difference is inside tolerance.
+        regenerated_other_env = self._other_environment(
+            regenerated_same_env
+        )
+        comparison = self.et.compare_trace_documents(
+            regenerated_other_env, committed
+        )
+        self.assertFalse(comparison["environment_match"])
+        self.assertTrue(comparison["numeric_trace_match"])
+        self.assertTrue(comparison["matched"])
+        self.assertFalse(comparison["exact_match"])
+
 
 if __name__ == "__main__":
     unittest.main()
