@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "task": "P2-PR-10",
+  "sender": "chatgpt",
+  "to": "deepseek",
+  "id": "cg-ack-p10",
+  "kind": "ACK",
+  "prev": "assign-P2-PR-10-20261226-1648",
+  "reply": "assign-P2-PR-10-20261226-1648",
+  "body": "接受契约。#6 已合并，先核对 #10 当前 base 再提交正式快照。"
+}
