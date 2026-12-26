@@ -124,6 +124,58 @@ def build_frames(event_times, event_targets, frame_ms=FRAME_MS, tail_ms=TAIL_MS,
     }
 
 
+NUMERIC_TRACE_FIELDS = ("model", "events", "frames", "summary")
+
+
+def _json_equal(left, right):
+    return json.dumps(left, sort_keys=True) == json.dumps(right, sort_keys=True)
+
+
+def compare_trace_documents(regenerated, committed):
+    """Compare a regenerated trace with a committed trace in three parts.
+
+    Environment metadata (``environment``: platform, Python, torch, thread
+    count, device) is compared separately so a different host cannot cause a
+    false numeric failure. The deterministic numeric trace (``model``,
+    ``events``, ``frames``, ``summary``) and all remaining metadata must match
+    exactly regardless of environment; in the same environment the complete
+    document must match exactly (``exact_match``).
+    """
+    if not isinstance(regenerated, dict) or not isinstance(committed, dict):
+        raise TypeError("trace documents must be dicts")
+    regenerated_numeric = {
+        key: regenerated.get(key) for key in NUMERIC_TRACE_FIELDS
+    }
+    committed_numeric = {
+        key: committed.get(key) for key in NUMERIC_TRACE_FIELDS
+    }
+    regenerated_metadata = {
+        key: value
+        for key, value in regenerated.items()
+        if key != "environment" and key not in NUMERIC_TRACE_FIELDS
+    }
+    committed_metadata = {
+        key: value
+        for key, value in committed.items()
+        if key != "environment" and key not in NUMERIC_TRACE_FIELDS
+    }
+    metadata_match = _json_equal(regenerated_metadata, committed_metadata)
+    numeric_trace_match = _json_equal(regenerated_numeric, committed_numeric)
+    environment_match = _json_equal(
+        regenerated.get("environment"), committed.get("environment")
+    )
+    matched = metadata_match and numeric_trace_match
+    return {
+        "metadata_match": metadata_match,
+        "numeric_trace_match": numeric_trace_match,
+        "environment_match": environment_match,
+        "matched": matched,
+        "exact_match": bool(matched and environment_match),
+        "regenerated_environment": regenerated.get("environment"),
+        "committed_environment": committed.get("environment"),
+    }
+
+
 def retrain_mlp(doc, encoder, epochs=150, seed=0, elapsed=False):
     """Retrain one MLP with the exact controllers/train.py protocol."""
     torch.set_num_threads(1)

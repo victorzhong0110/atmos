@@ -1,6 +1,7 @@
 """Opt-in tests for the P2 prediction trace export (needs torch + cached model)."""
 from __future__ import annotations
 
+import copy
 import json
 import math
 import os
@@ -186,10 +187,54 @@ class PredictionTraceTest(unittest.TestCase):
             fixture_path="fixtures/p2_teacher_synthetic.json",
             smoke_path="results/p2_smoke.json",
         )
+        comparison = et.compare_trace_documents(regenerated, self.trace)
+        self.assertTrue(comparison["metadata_match"])
+        self.assertTrue(comparison["numeric_trace_match"])
+        self.assertTrue(comparison["environment_match"])
+        self.assertTrue(comparison["matched"])
+        self.assertTrue(comparison["exact_match"])
+        # Fixed environment keeps the exact whole-document check.
         self.assertEqual(
             json.dumps(regenerated, sort_keys=True),
             json.dumps(self.trace, sort_keys=True),
         )
+
+    def test_environment_change_does_not_obscure_numeric_trace(self):
+        et = self.et
+        changed = copy.deepcopy(self.trace)
+        changed["environment"]["platform"] = "Linux-test"
+        changed["environment"]["python"] = "3.99.0"
+        changed["environment"]["torch"] = "0.0.0"
+        comparison = et.compare_trace_documents(changed, self.trace)
+        self.assertFalse(comparison["environment_match"])
+        self.assertTrue(comparison["metadata_match"])
+        self.assertTrue(comparison["numeric_trace_match"])
+        self.assertTrue(comparison["matched"])
+        self.assertFalse(comparison["exact_match"])
+
+    def test_metadata_change_is_detected_separately(self):
+        et = self.et
+        changed = copy.deepcopy(self.trace)
+        changed["frame_protocol"]["smoothing_alpha"] = 0.2
+        comparison = et.compare_trace_documents(changed, self.trace)
+        self.assertFalse(comparison["metadata_match"])
+        self.assertTrue(comparison["numeric_trace_match"])
+        self.assertFalse(comparison["matched"])
+
+    def test_real_numeric_drift_is_detected(self):
+        et = self.et
+        drifted = copy.deepcopy(self.trace)
+        drifted["frames"][0]["state"][0] += 1e-4
+        comparison = et.compare_trace_documents(drifted, self.trace)
+        self.assertFalse(comparison["numeric_trace_match"])
+        self.assertFalse(comparison["matched"])
+        self.assertFalse(comparison["exact_match"])
+
+        model_drift = copy.deepcopy(self.trace)
+        model_drift["model"]["test_mae"] += 1e-6
+        comparison = et.compare_trace_documents(model_drift, self.trace)
+        self.assertFalse(comparison["numeric_trace_match"])
+        self.assertFalse(comparison["matched"])
 
 
 if __name__ == "__main__":

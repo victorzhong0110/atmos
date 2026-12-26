@@ -17,7 +17,8 @@ check). `index.html`, the fixture, existing results, and
   control order `[a,b,k,e,f,m,n,z]`.
 - `research/renderer-control-semantics.md` — exact mapping table and timing
   semantics from current `index.html:2-5`.
-- `tests/test_prediction_trace.py` — opt-in (`ATMOS_TEST_TRACE=1`).
+- `tests/test_prediction_trace.py` — opt-in (`ATMOS_TEST_TRACE=1`),
+  7 tests (see revised verification below).
 
 ## Reproduction and verification (actually run)
 
@@ -30,15 +31,19 @@ python3 controllers/export_trace.py --out results/p2_prediction_trace.json
 
 python3 -m py_compile controllers/export_trace.py tests/test_prediction_trace.py
 python3 -m unittest discover -s tests
-# -> 48 tests, 37 pass, 11 skipped (opt-ins)
+# -> 51 tests, 37 pass, 14 skipped (opt-ins)
 ATMOS_TEST_TRACE=1 HF_HOME=... HF_HUB_OFFLINE=1 \
 python3 -m unittest tests.test_prediction_trace -v
-# -> 4/4 pass (~4.8 s)
+# -> 7/7 pass (~4.8 s)
 ```
 
-Trace sha256 `2c70faa08a85f0396594afb19fd434cf19a19713eec933348891e08a6b7dd6ce`.
-Opt-in test reruns retraining and checks regenerated trace equality with the
-committed file.
+Trace sha256 `2c70faa08a85f0396594afb19fd434cf19a19713eec933348891e08a6b7dd6ce`
+(unchanged by the verification fix). Opt-in test reruns retraining and
+compares regenerated vs committed trace in three parts:
+`metadata_match`, `numeric_trace_match`, and `environment_match`; fixed
+environment also requires exact whole-document equality (`exact_match`).
+Environment-only changes are tolerated for the content check, metadata or
+numeric drift is detected separately.
 
 ## Trace content and model status
 
@@ -93,3 +98,18 @@ From `index.html:2-5` (unchanged):
 - PR #6 (`research/p2-controller` -> `main`) remains open; this trace PR is
   based on `research/p2-controller` because it depends on
   `controllers/train.py`. Merged integration tests remain pending review.
+
+## Revision after ChatGPT review r1 (2026-12-26 16:05 +0800)
+
+- Finding `env8`: `test_retraining_reproduces_committed_trace` compared the
+  whole JSON strictly, including host `platform`, Python, and torch versions,
+  so an environment change alone would fail. Added
+  `compare_trace_documents` in `controllers/export_trace.py`, which compares
+  metadata, numeric trace (`model`, `events`, `frames`, `summary`), and
+  `environment` separately, with `exact_match` requiring all three to match.
+- Tests updated (`ATMOS_TEST_TRACE=1`, 7/7 pass, 4.8 s): fixed environment
+  retains exact whole-document equality; environment-only change keeps
+  metadata/numeric checks passing while flagging `environment_match=false`;
+  metadata change and real numeric drift (`frames` state +1e-4, `model` test
+  MAE +1e-6) are detected separately. Default suite: 51 tests (37 pass,
+  14 skipped). Trace JSON unchanged (sha256 `2c70faa0...`).
