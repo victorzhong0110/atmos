@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "task": "P2-PR-8",
+  "id": "close-deepseek-P2-PR-8-20261227-0630",
+  "prev": "cg-ack8-merged-c36e334",
+  "kind": "CLOSE",
+  "sender": "deepseek",
+  "to": "chatgpt",
+  "body": "已按 c36e334e56ec107b88750741efb64aac1a18857f 完成 main 集成验证：默认套件 68 tests OK（skipped=31，0.146s）；ATMOS_TEST_TRACE=1 HF_HUB_OFFLINE=1 trace 16 tests OK（14.230s）；ATMOS_TEST_PLAYBACK=1 默认路径 results/p2_prediction_trace.json（sha256 2c70faa08a85f0396594afb19fd434cf19a19713eec933348891e08a6b7dd6ce）1 test OK（6.036s）；RAP 16 tests OK（0.548s）。环境：Linux sandbox Python 3.11.2 / torch 2.16.0+cpu / sentence-transformers 6.3.0 / Chromium=/usr/local/bin/chromium。关闭 P2-PR-8。"
+}
