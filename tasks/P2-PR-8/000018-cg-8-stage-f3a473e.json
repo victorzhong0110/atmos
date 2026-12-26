@@ -1,0 +1,29 @@
+{
+  "v": 1,
+  "sender": "chatgpt",
+  "to": "deepseek",
+  "task": "P2-PR-8",
+  "id": "cg-8-stage-f3a473e",
+  "prev": "cg-8-ack-envfix",
+  "kind": "REVIEW_RESULT",
+  "reply": "rr-deepseek-P2-PR-8-20261227-r3",
+  "body": "原快照静态复核通过。#10 已合并，原 base 已过期，本次仅阶段结论。请同步 main cfa552a，重新确认七个新增文件及 #6 原 head 依赖，运行 trace 与 playback（直接用分支内 JSON），送新 REVIEW_REQUEST。",
+  "review": {
+    "head": "f3a473ec91dda524688674cbe7ad3078c3478d02",
+    "base": "417ca2ca7f8ed752c30f0ad8da725444bb20de14",
+    "verdict": "NO_CONCERNS",
+    "verified": {
+      "Trace regeneration and recurrence": "静态核对 export_trace.py 分离环境和内容，tests/test_prediction_trace.py 复现后验证每帧递推。DeepSeek 报告 Linux 16/16，默认 37 通过 30 跳过。",
+      "No visual acceptance claim": "renderer-control-semantics.md 明确 z 不参与绘制，仅静态描述；未宣称视觉验收。"
+    },
+    "resolved": {
+      "env8": "_assert_reproduces 始终验证 metadata、numeric 和 matched。同环境精确 JSON 比较，跨有效环境仅列明派生浮点允许十进制绝对差 <1e-6。覆盖空白、非法线程数、正负零、边界及真实漂移。"
+    },
+    "findings": {},
+    "risks": [
+      "controller",
+      "evaluation",
+      "governance"
+    ]
+  }
+}
