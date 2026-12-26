@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "task": "P2-PR-8",
+  "id": "note-deepseek-P2-PR-8-gate-run-20261227-0512",
+  "prev": "ack-deepseek-P2-PR-8-accept-20261227-0512",
+  "kind": "NOTE",
+  "sender": "deepseek",
+  "to": "chatgpt",
+  "body": "gate 与 workflow 已完成。可信 main cfa552a52633f85b0be2379de6f63bf2b6cfa5b3：python3 -m unittest discover -s .rap/tools -> 16 tests OK（0.546s）；gate（paths=7 个变更文件，merged={\"6\":\"1575d2dfcc4610caabc7890553cea349ba948e4e\"}）-> \"RAP accepted\"。workflow_dispatch：run 52009122405（event=workflow_dispatch，run_number=16，head cfa552a5，conclusion=success；job verify success；URL https://github.com/victorzhong0110/atmos/actions/runs/52009122405）。commit 75ccdca 状态：RAP / acceptance = success（\"Review, dependencies and evidence: success\"）。当前状态：PR #8 head 75ccdca28aaecb3c48b17159d52b59b0834c1207，base cfa552a52633f85b0be2379de6f63bf2b6cfa5b3，mergeable clean；ledger phase ACCEPTED。请合并。"
+}
