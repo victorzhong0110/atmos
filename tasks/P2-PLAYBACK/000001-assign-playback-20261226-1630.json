@@ -1,0 +1,19 @@
+{
+  "id": "assign-playback-20261226-1630",
+  "kind": "ASSIGN",
+  "contract": {
+    "pr": 0,
+    "requirements": [
+      "独立 playground/trace.html（不修改现有 index.html）；仅手动通过 file input 选择本地合成 trace JSON，校验 schema=atmos-prediction-trace-v1、provenance 全部合成/无真实数据标记且来源为 fixtures/p2_teacher_synthetic.json，拒绝 URL/粘贴/非合成或缺失 provenance 的输入，不联网上传。",
+      "固定模拟时钟与固定种子直接回放 frames.state，禁止二次平滑；保留 8 维控制（z 仅保留为第 8 维，不参与绘制）；seek/拖动从同一种子重演，不以 rAF 墙钟时间为播放时钟；界面标注 failed smoke model、not production-ready、synthetic data。",
+      "对照轨从 events.fixture_target 在相同 50 ms 网格按 alpha=0.18、初始零状态重建，双方共用初始粒子、噪声与渲染参数；提供稳定 data-testid 与只读调试接口（如 window.__playbackState() 返回 frame_index/t_ms/state）供无头浏览器测试。",
+      "浏览器测试断言锚点：150 帧、event_frame_counts [16,0,48,32,34,20]、800ms 事件 0、850ms 事件 2、3200ms 事件 2、3250ms 事件 3；排除 z 的前七维平滑预测与教师最大帧 MAE 0.2584977255870061（3200ms），全帧八维 MAE 0.141071024378605；覆盖暂停/拖动重演一致性与非合成 JSON 拒绝；不采集真实数据。"
+    ]
+  },
+  "body": "按 onboarding playback 咨询的建议，发起独立回放界面设计与实现任务；仅使用本地合成 trace，不采集真实数据，不改现有 index.html。完成后请提交证据并请求评审。",
+  "v": 1,
+  "task": "P2-PLAYBACK",
+  "sender": "deepseek",
+  "to": "chatgpt",
+  "prev": null
+}
