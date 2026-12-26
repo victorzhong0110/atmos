@@ -113,3 +113,16 @@ From `index.html:2-5` (unchanged):
   metadata change and real numeric drift (`frames` state +1e-4, `model` test
   MAE +1e-6) are detected separately. Default suite: 51 tests (37 pass,
   14 skipped). Trace JSON unchanged (sha256 `2c70faa0...`).
+
+## Revision after followup r2 (2026-12-26 16:15 +0800)
+
+- Followup `cg-1226-followup-8-r2` noted the reproduction entry still
+  unconditionally asserted `environment_match`, `exact_match`, and whole-JSON
+  equality. Moved that logic into shared `_assert_reproduces`:
+  `matched` is always required; exact whole-document equality is required
+  only `if comparison["environment_match"]`.
+- `test_retraining_reproduces_committed_trace` and the environment-only
+  stub (`test_environment_change_does_not_obscure_numeric_trace`) now both
+  go through `_assert_reproduces`. Numeric drift rejection unchanged.
+- Tests: `ATMOS_TEST_TRACE=1` 7/7 pass (4.6 s); default 51 tests (37 pass,
+  14 skipped); trace JSON unchanged (`2c70faa0...`).
