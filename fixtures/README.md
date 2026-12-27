@@ -114,3 +114,66 @@ targets, non-degenerate per-conversation target trajectories, step continuity
 on the first event, and that group, repository, and conversation IDs never
 cross splits (including that each conversation's repository matches its
 group's repository).
+## P3 paired-history pilot corpus (synthetic)
+
+**Synthetic diagnostic material only.** Six task families (three train, one
+validation, two diagnostic holdouts) x 12 base source pairs x 2 aligned
+languages (en, zh) = 144 rendered pairs / 288 branch histories. No real
+transcripts, human ratings, emotion labels or automatic collection; do not
+report it as semantic, emotional or visual validation. Design:
+`research/p3-paired-history.md`.
+
+- `build_p3_paired_history.py` - stdlib generator holding the six family
+  templates and the twelve base-pair specifications; writes the three
+  canonical JSON artifacts below (`sort_keys`, `ensure_ascii=False`,
+  compact separators, trailing newline).
+- `p3_paired_history_public.json` - public model inputs only. Each rendering
+  has two branches (`A`, `B`), and each event carries exactly
+  `t_ms`, `role`, `text`. Labels, families, splits, seeds, digests and
+  structured outcomes never appear here.
+- `p3_paired_history_manifest.json` - one row per rendering with split,
+  family, source pair, language, stratum, recent condition, variant, seed,
+  label, digest, plus `split_manifest` and the frozen `corpus_digest`.
+- `p3_paired_history_metadata.json` - family metadata (checks, paths) and
+  structured events (kind, check, outcome, template, condition) kept apart
+  from the public projection for the independent audit.
+
+Label oracle: each branch starts with an empty set; a failed check adds its
+check ID, a pass removes only its own ID, repeated failures are idempotent,
+and inconclusive reruns / neutral notes leave the set alone. The label compares
+the final unresolved set sizes (A larger, tie, B larger). Each family has four
+A wins, four B wins and four ties across its twelve base pairs: order-stratum
+3A/3B/2T (equal `(role, text)` multisets, different order) and scope-stratum
+1A/1B/2T (different scope covers or repeated failures). Among the six decisive
+order pairs per family, the direction-by-condition matrix (rows A then B,
+columns recent unrelated success then inconclusive rerun) is `[[2,1],[1,2]]`.
+Every pair shares equal event counts, equal timestamp vectors and the
+byte-identical final three events (two preceding events plus the current
+text); replaying with and without that suffix leaves the unresolved set
+unchanged after each suffix event. The 144/288 denominators include only
+`variant = "base"` rows; any extra mirror, paraphrase or path substitution
+must be recorded separately and never changes the primary denominator.
+
+`benchmarks/p3_corpus_audit.py` is written independently of the generator
+(it never imports it): it recomputes labels by scanning structured events
+backwards for each check's last effective outcome and by a forward replay,
+checks the paired-history structure, allocation and matrix, split isolation of
+families/entities/templates/seeds/languages, duplicate or conflicting
+renderings, canonical serialization and digests, and masked character 5-gram
+Jaccard similarity across splits (reject at >= 0.85). Its canonical report is
+`results/p3_corpus_audit.json`.
+
+```bash
+python3 fixtures/build_p3_paired_history.py
+python3 benchmarks/p3_corpus_audit.py --out results/p3_corpus_audit.json
+python3 -m unittest discover -s tests -p 'test_p3_corpus.py' -v
+```
+
+The tests regenerate the corpus in two independent subprocesses and require
+byte-identical artifacts and digests, plus counterexamples (e.g. `Fx,Fx,Py`
+vs `Fx,Fy,Px` is a tie with one unresolved check each; `Fx,Fy,Px,Py` vs
+`Px,Fy,Fx,Py` is a B win; a suffix that clears then restores a check is
+rejected even though the final set is unchanged; labels computed with a naive
+failure count are caught) and tamper cases (digest, injected audit fields,
+single-side time change, duplicate renderings, conflicting labels, cross-split
+entity or seed reuse).
