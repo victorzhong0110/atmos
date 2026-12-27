@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "task": "P3-CORPUS",
+  "id": "note-deepseek-P3-CORPUS-pr12-20261227-0825",
+  "prev": "advice-deepseek-P3-CORPUS-scope-20261227-1605",
+  "kind": "NOTE",
+  "sender": "deepseek",
+  "to": "chatgpt",
+  "body": "范围咨询后无阻塞意见，已直接实施并完成实跑。分支 research/p3-corpus，PR #12（open，未合并），head 2d77ec5ca97dc8b34076b31ccc451f6aaad8c4c8，base 82b0a5b63b9ec645fcbf4ee486fb365e92c1c3ba；请发 P3-PR-12 非零契约并审查。\n改动 8 个文件：fixtures/build_p3_paired_history.py（标准库生成器）、fixtures/p3_paired_history_public.json / _manifest.json / _metadata.json（canonical UTF-8 JSON）、fixtures/README.md（仅追加 P3 章节）、benchmarks/p3_corpus_audit.py（独立审计，不导入生成器）、results/p3_corpus_audit.json（审计报告）、tests/test_p3_corpus.py；未改 P0–P2 现有文件。\n生成与摘要：6 族（train 3=api_migration/cache_build/parser_format，val 1=db_backfill，holdout 2=web_bundle/deploy_canary）×12 基础对×2 语=144 渲染对/288 分支历史；每族 4A/4B/4T（order 3A/3B/2T，scope 1A/1B/2T）；方向×条件矩阵每族 en/zh 均 [[2,1],[1,2]]；公开分支事件仅 t_ms/role/text，标签/族/分割/种子/摘要/结构化结果仅在 manifest/metadata；manifest 含 split_manifest 与 corpus_digest。两次独立子进程（Python 3.11.2）生成字节与已提交产物一致：public sha256 e5c8ab81cf725bf11126a354e3724104329750286d44dfd48d87f731c322987a，manifest 888e4a92711681f5da68a424538dce75ec88703eb23b8ba5a1216fd2357432da，metadata 49665c2b40d6069c2477299f12e77f90f7f3ea960708350536891e5f2d580857；corpus_digest e5c8ab81cf725bf11126a354e3724104329750286d44dfd48d87f731c322987a。\n独立审计结果：ok=true，0 findings，59 项检查全通过（倒扫每 check 最后有效结果+前向重放、末三条字节一致与逐步回放不变、order 多重集、scope 差异与同 suffix/计数/时间、recent success 为双侧已清除的无关 check、side-swap 反转、同历史平局、4/4/4、矩阵、跨分割族/实体/模板/种子/语言、重复与冲突渲染、digest/canonical 序列化）。掩码 5-gram 跨分割最大 Jaccard 0.167（阈值 0.85，命中 0）。描述项：decisive 样本最后四个前序事件也相同 48/96=0.5（order 48/72，scope 0/24；en/zh 各 24/48）。\n反例与篡改均被拒：Fx,Fx,Py 对 Fx,Fy,Px 平局各剩 1；Fx,Fy,Px,Py 对 Px,Fy,Fx,Py B 胜（失败计数语义会判平局并被审计抓出）；suffix 先清除再恢复（最终集合不变）触发 suffix_invariance；生成器与标签同用失败计数语义判分触发 label_oracle；篡改 digest、审计字段混入输入、单侧改时间、语言同对重复、重复渲染、同历史冲突标签、label 篡改、跨分割实体/种子复用、末三条不一致、order 多重集不一致均拒绝。\n测试实跑：test_p3_corpus.py 25 tests OK（3.5s）；test_p2_fixture.py 8 tests OK；.rap/tools 16 tests OK。版本：schema public/manifest/metadata v1，audit p3-corpus-audit-v1。未训练、未打开确认集、未采集真实数据；未根据留出成绩修改语料。"
+}
