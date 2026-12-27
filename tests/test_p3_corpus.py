@@ -243,7 +243,7 @@ class P3CorpusAuditTest(unittest.TestCase):
         self.assertTrue(self.report["ok"], self.report["findings"][:5])
         self.assertEqual(self.report["findings"], [])
         self.assertTrue(all(rec["status"] == "pass" for rec in self.report["checks"].values()))
-        self.assertGreaterEqual(len(self.report["checks"]), 60)
+        self.assertGreaterEqual(len(self.report["checks"]), 63)
         self.assertIn("split_manifest", self.report["checks"])
 
     def test_totals_and_allocation(self):
@@ -474,11 +474,55 @@ class P3CorpusTamperTest(unittest.TestCase):
     def _run(self):
         return audit.run_audit(self.public, self.manifest, self.metadata)
 
+    def _refresh_digests(self):
+        by_id = {row["rendering_id"]: row for row in self.manifest["renderings"]}
+        for pub in self.public["renderings"]:
+            by_id[pub["rendering_id"]]["digest"] = audit.sha256_bytes(
+                audit.canonical_bytes(pub)
+            )
+        self.manifest["corpus_digest"] = audit.sha256_bytes(
+            audit.canonical_bytes(self.public)
+        )
+
     def test_tampered_public_text_breaks_digest_binding(self):
         event = self.public["renderings"][0]["branches"]["A"]["events"][0]
         event["text"] = event["text"] + " extra"
         report = self._run()
         self.assertGreater(report["checks"]["digest_binding"]["failed"], 0)
+        self.assertFalse(report["ok"])
+
+    def test_rendered_outcome_mismatch_is_rejected_even_with_refreshed_digests(self):
+        target = None
+        for pub, man in zip(self.public["renderings"], self.manifest["renderings"]):
+            if (
+                man["family"] == "parser_format"
+                and man["source_pair"] == "p01"
+                and man["language"] == "en"
+            ):
+                target = pub
+                break
+        self.assertIsNotNone(target)
+        replaced = 0
+        for side in ("A", "B"):
+            for ev in target["branches"][side]["events"]:
+                if "reported a failure" in ev["text"]:
+                    ev["text"] = ev["text"].replace("reported a failure", "reported a pass")
+                    replaced += 1
+        self.assertEqual(replaced, 2)
+        self._refresh_digests()
+        report = self._run()
+        self.assertGreater(report["checks"]["rendered_outcome_matches_event"]["failed"], 0)
+        self.assertGreater(report["checks"]["rendered_outcome_distinct"]["failed"], 0)
+        self.assertFalse(report["ok"])
+        # The structured oracle still reports label A; only rendering validation notices.
+        self.assertEqual(report["checks"]["label_oracle"]["failed"], 0)
+
+    def test_rendered_template_deviation_is_rejected(self):
+        target = self.public["renderings"][0]
+        target["branches"]["A"]["events"][0]["text"] += " again"
+        self._refresh_digests()
+        report = self._run()
+        self.assertGreater(report["checks"]["rendered_template_consistency"]["failed"], 0)
         self.assertFalse(report["ok"])
 
     def test_injected_audit_field_in_public_input_is_rejected(self):

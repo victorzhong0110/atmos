@@ -134,7 +134,7 @@ FAMILIES = [
                 "pass": "作业 {check} 在 {path} 上顺利完成。",
                 "inconclusive": "重新排队作业 {check}（{path}），没有确定结果。",
                 "neutral": "查看 {path} 的作业日志。",
-                "current": "再次运行为回填作业。",
+                "current": "再次运行回填作业。",
             },
         },
     },

@@ -159,8 +159,12 @@ must be recorded separately and never changes the primary denominator.
 backwards for each check's last effective outcome and by a forward replay,
 checks the paired-history structure, allocation and matrix, split isolation of
 families/entities/templates/seeds/languages, duplicate or conflicting
-renderings, canonical serialization and digests, and masked character 5-gram
-Jaccard similarity across splits (reject at >= 0.85). Its canonical report is
+renderings, canonical serialization and digests, validates every rendered
+event's outcome against its structured outcome using language-specific
+fail/pass markers after masking entity names (and requires one masked template
+skeleton per family, language, kind and outcome, with distinct fail and pass
+skeletons), and measures masked character 5-gram Jaccard similarity across
+splits (reject at >= 0.85). Its canonical report is
 `results/p3_corpus_audit.json`.
 
 ```bash
@@ -176,4 +180,5 @@ vs `Fx,Fy,Px` is a tie with one unresolved check each; `Fx,Fy,Px,Py` vs
 rejected even though the final set is unchanged; labels computed with a naive
 failure count are caught) and tamper cases (digest, injected audit fields,
 single-side time change, duplicate renderings, conflicting labels, cross-split
-entity or seed reuse).
+entity or seed reuse, manifest split mismatch, split-level language loss, and
+an outcome-mismatched rendering whose digests were refreshed).

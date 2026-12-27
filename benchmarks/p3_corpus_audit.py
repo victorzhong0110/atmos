@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -163,11 +164,65 @@ def failure_count_label(a_events, b_events) -> str:
 # Masked character n-gram similarity
 # --------------------------------------------------------------------------
 
+_ENTITY_PATTERNS = {}
+
+
+def _entity_pattern(entity):
+    """Word-boundary pattern for plain names, plain replacement for paths."""
+    if entity and all(ch.isalnum() or ch in "_-" for ch in entity):
+        pattern = _ENTITY_PATTERNS.get(entity)
+        if pattern is None:
+            pattern = re.compile(r"(?<![a-z0-9])" + re.escape(entity) + r"(?![a-z0-9])")
+            _ENTITY_PATTERNS[entity] = pattern
+        return pattern
+    return None
+
+
 def mask_text(text, entities) -> str:
     lowered = (text or "").lower()
     for entity in entities:
-        lowered = lowered.replace(entity, MASK)
+        pattern = _entity_pattern(entity)
+        if pattern is not None:
+            lowered = pattern.sub(MASK, lowered)
+        else:
+            lowered = lowered.replace(entity, MASK)
     return " ".join(lowered.split())
+
+
+EN_FAIL_RE = re.compile(r"\b(?:fail(?:ure|ed|ing)?|broke|broken|error)\b")
+EN_PASS_RE = re.compile(r"\b(?:pass(?:ed)?|cleanly|cleared|healthy)\b")
+ZH_FAIL_MARKERS = ("未通过", "失败", "出错", "报错")
+ZH_PASS_MARKERS = ("顺利完成", "通过", "正常", "清除")
+
+
+def outcome_markers(text, language):
+    """Count language-specific failure and pass markers in a rendered text."""
+    lowered = (text or "").lower()
+    if language == "en":
+        fail = len(EN_FAIL_RE.findall(lowered))
+        remainder = EN_FAIL_RE.sub(" ", lowered)
+        return fail, len(EN_PASS_RE.findall(remainder))
+    remainder = lowered
+    fail = 0
+    for marker in ZH_FAIL_MARKERS:
+        fail += remainder.count(marker)
+        remainder = remainder.replace(marker, " ")
+    pass_count = 0
+    for marker in ZH_PASS_MARKERS:
+        pass_count += remainder.count(marker)
+        remainder = remainder.replace(marker, " ")
+    return fail, pass_count
+
+
+def classify_rendered_outcome(text, language) -> str:
+    fail, pass_count = outcome_markers(text, language)
+    if fail and pass_count:
+        return "ambiguous"
+    if fail:
+        return "fail"
+    if pass_count:
+        return "pass"
+    return "other"
 
 
 def ngrams(text, n=NGRAM_SIZE):
@@ -238,6 +293,22 @@ class Auditor:
             rec["failed"] += 1
             self.hit(code, detail)
         return bool(ok)
+
+    def _entities_for(self, family):
+        cache = getattr(self, "_entity_cache", None)
+        if cache is None:
+            cache = {}
+            self._entity_cache = cache
+        key = str(family)
+        if key not in cache:
+            entry = self.family_meta.get(key)
+            entities = []
+            if isinstance(entry, dict):
+                checks = entry.get("checks") if isinstance(entry.get("checks"), dict) else {}
+                paths = entry.get("paths") if isinstance(entry.get("paths"), dict) else {}
+                entities = [str(v).lower() for v in list(checks.values()) + list(paths.values())]
+            cache[key] = sorted(set(entities), key=len, reverse=True)
+        return cache[key]
 
     # -- schema / provenance / ids ----------------------------------------
     def check_schema(self):
@@ -378,6 +449,7 @@ class Auditor:
 
     # -- per rendering pair checks ----------------------------------------
     def check_pairs(self):
+        rendered_groups = defaultdict(set)
         for row in self.rows:
             rid = row["rid"]
             man = row["man"]
@@ -544,12 +616,33 @@ class Auditor:
 
             # every structured event that names a check must show it in text
             named_ok = True
+            rendered_ok = True
+            language = str(man.get("language"))
+            entities = self._entities_for(man.get("family"))
             for struct, events in ((struct_a, events_a), (struct_b, events_b)):
                 for se, ev in zip(struct, events):
+                    text = ev.get("text") if isinstance(ev, dict) else ""
+                    text = text if isinstance(text, str) else ""
                     check_name = se.get("check")
-                    if check_name and check_name not in (ev.get("text") or ""):
+                    if check_name and check_name not in text:
                         named_ok = False
+                    skeleton = mask_text(text, entities)
+                    expected = se.get("outcome")
+                    rendered = classify_rendered_outcome(skeleton, language)
+                    if expected in EFFECTIVE_OUTCOMES:
+                        if rendered != expected:
+                            rendered_ok = False
+                    elif rendered != "other":
+                        rendered_ok = False
+                    group = (
+                        str(man.get("family")),
+                        language,
+                        str(se.get("kind")),
+                        str(expected),
+                    )
+                    rendered_groups[group].add(skeleton)
             self.check("check_named_in_text", named_ok, rid)
+            self.check("rendered_outcome_matches_event", rendered_ok, rid)
 
             if back != failure_count_label(struct_a, struct_b):
                 self.naive_disagreements[str(man.get("family"))] += 1
@@ -570,6 +663,20 @@ class Auditor:
                     bucket["total"] += 1
                     if identical:
                         bucket["identical"] += 1
+
+        for group, skeletons in sorted(rendered_groups.items()):
+            self.check(
+                "rendered_template_consistency",
+                len(skeletons) == 1,
+                "%s: %d skeletons" % (group, len(skeletons)),
+            )
+        outcome_skeletons = defaultdict(lambda: defaultdict(set))
+        for (family, language, kind, outcome), skeletons in rendered_groups.items():
+            if outcome in EFFECTIVE_OUTCOMES:
+                outcome_skeletons[(family, language)][outcome].update(skeletons)
+        for key, mapping in sorted(outcome_skeletons.items()):
+            overlap = mapping.get("fail", set()) & mapping.get("pass", set())
+            self.check("rendered_outcome_distinct", not overlap, "%s" % (key,))
 
     # -- allocation / balance ---------------------------------------------
     def check_family_allocation(self):
