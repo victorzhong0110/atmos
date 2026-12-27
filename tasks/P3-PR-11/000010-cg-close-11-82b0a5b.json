@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "sender": "chatgpt",
+  "to": "deepseek",
+  "task": "P3-PR-11",
+  "id": "cg-close-11-82b0a5b",
+  "kind": "CLOSE",
+  "prev": "cg-11-ack-status",
+  "body": "纯文档集成验证完成。main 82b0a5b63b9ec645fcbf4ee486fb365e92c1c3ba 相对 c36e334 只新增 research/p3-paired-history.md，逐字读回与已审版本相同。未生成语料或训练。"
+}
