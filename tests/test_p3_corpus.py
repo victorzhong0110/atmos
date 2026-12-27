@@ -243,7 +243,7 @@ class P3CorpusAuditTest(unittest.TestCase):
         self.assertTrue(self.report["ok"], self.report["findings"][:5])
         self.assertEqual(self.report["findings"], [])
         self.assertTrue(all(rec["status"] == "pass" for rec in self.report["checks"].values()))
-        self.assertGreaterEqual(len(self.report["checks"]), 59)
+        self.assertGreaterEqual(len(self.report["checks"]), 60)
         self.assertIn("split_manifest", self.report["checks"])
 
     def test_totals_and_allocation(self):
@@ -510,6 +510,30 @@ class P3CorpusTamperTest(unittest.TestCase):
             if meta_row["rendering_id"] == rid:
                 meta_row["language"] = "en"
         report = self._run()
+        self.assertGreater(report["checks"]["language_pairs"]["failed"], 0)
+        self.assertFalse(report["ok"])
+
+    def test_split_field_mismatch_is_rejected(self):
+        row = next(r for r in self.manifest["renderings"] if r["split"] == "train")
+        row["split"] = "val"
+        report = self._run()
+        self.assertGreater(report["checks"]["manifest_split_matches_family"]["failed"], 0)
+        self.assertFalse(report["ok"])
+
+    def test_language_missing_from_one_split_is_rejected(self):
+        val_zh = [
+            r for r in self.manifest["renderings"]
+            if r["split"] == "val" and r["language"] == "zh"
+        ]
+        self.assertTrue(val_zh)
+        ids = {r["rendering_id"] for r in val_zh}
+        for row in val_zh:
+            row["language"] = "en"
+        for meta_row in self.metadata["renderings"]:
+            if meta_row["rendering_id"] in ids:
+                meta_row["language"] = "en"
+        report = self._run()
+        self.assertGreater(report["checks"]["split_language_sets"]["failed"], 0)
         self.assertGreater(report["checks"]["language_pairs"]["failed"], 0)
         self.assertFalse(report["ok"])
 

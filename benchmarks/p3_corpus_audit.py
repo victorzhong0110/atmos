@@ -396,6 +396,17 @@ class Auditor:
                 and meta.get("source_pair") == man.get("source_pair"),
                 rid,
             )
+            family_entry = self.family_meta.get(str(man.get("family")))
+            self.check(
+                "manifest_split_matches_family",
+                isinstance(family_entry, dict)
+                and man.get("split") == family_entry.get("split"),
+                "%s: manifest split %r vs family split %r" % (
+                    rid,
+                    man.get("split"),
+                    family_entry.get("split") if isinstance(family_entry, dict) else None,
+                ),
+            )
             self.check("variant_value", man.get("variant") == "base", rid)
             self.check("label_value", man.get("label") in LABELS, rid)
             stratum = man.get("stratum")
@@ -1032,6 +1043,7 @@ class Auditor:
                 "Labels are recomputed independently from structured events: backward last-effective-outcome scan and forward replay must agree with the manifest label.",
                 "The last-four-preceding coverage is descriptive only and does not alter frozen criteria.",
                 "Similarity is masked character 5-gram Jaccard across splits on complete branch histories.",
+                "Within-split similarity can reach 1.0 between side-swapped mirror source pairs (intentional counterbalancing), never across splits.",
             ],
         }
 
